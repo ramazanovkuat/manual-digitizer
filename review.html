@@ -1,0 +1,157 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Проверка оцифровки ГИС</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173b34;background:#f1f4f1;font:14px system-ui,sans-serif}header{background:#183e37;color:white;padding:14px 22px;display:flex;align-items:center;justify-content:space-between}h1{font-size:19px;margin:0}h2{font-size:17px;margin:0 0 10px}header a{color:white}a{color:#176545}main{display:grid;grid-template-columns:minmax(220px,25%) minmax(0,1fr);height:calc(100dvh - 54px)}aside,article{min-height:0;overflow:auto;padding:16px}aside{border-right:1px solid #bbcfc4;background:#fcfdfb}label{display:inline-flex;align-items:center;gap:5px}select,input,button{font:inherit;color:inherit}select,button,input[type=search],input[type=number]{border:1px solid #acbeb3;border-radius:5px;padding:6px;background:white}button,select{cursor:pointer}aside select,aside input{width:100%;margin:3px 0 7px}aside label{display:block}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #269477}.sheet{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid #dde5de;border-radius:0;padding:10px 6px}.sheet[aria-current=true]{background:#deeee4;box-shadow:inset 3px 0 #227b50}.sheet small{display:block;color:#566d62}.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:7px 0}.bar a{margin-left:auto}.card{background:white;border:1px solid #d0ded4;border-radius:8px;padding:12px;margin-bottom:10px}.status{color:#754b11}.muted,output{color:#4e655a}#view{height:clamp(300px,52vh,750px);overflow:auto;background:#e4eae6;position:relative;overscroll-behavior:contain}#plane{position:relative;isolation:isolate}#plane img,#plane canvas{position:absolute;pointer-events:none}#plane canvas{z-index:1}.scrolltable{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{padding:7px;text-align:left;border-bottom:1px solid #dfe7e0}th{font-size:12px;color:#52685d}tr.active{background:#edf6ef}td button{padding:3px 8px}.pin{border:1px solid #ccdad0;margin:3px;font-size:13px}details{margin-top:8px}summary{cursor:pointer}#cursor{min-height:1.4em;display:block;margin:6px 0}#message{margin:5px 0}#view:focus-visible{outline:2px solid #27815c}@media(max-width:720px){main{height:auto;display:block}aside{max-height:230px;border-bottom:1px solid #becfc3}header,aside,article{padding:10px}#view{height:48vh}}
+
+.compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid #cfdbd4;border-radius:6px;overflow:hidden}
+.compare>div{min-width:0}.compare h3{margin:0;padding:7px 10px;background:#edf3ef;font-size:13px}.compare #tracks{overflow-x:auto;height:clamp(300px,52vh,750px);background:#fff;overscroll-behavior:contain}
+#tracks canvas{display:block;touch-action:pan-x}.exports{padding-top:8px;border-top:1px solid #dde6df}.exports input{width:78px}.exports button:first-of-type{background:#14624f;color:white}.compare.solo{grid-template-columns:minmax(0,1fr)}.compare.solo .logsCol{display:none}
+@media(max-width:720px){.compare #tracks{height:48vh}}
+</style>
+<header><h1>Проверка оцифровки ГИС</h1><nav style="display:flex;gap:16px"><a href="/">Редактор</a><a href="http://127.0.0.1:8767/" target="_blank" rel="noopener" style="color:white">pyLogDigitizer ↗</a></nav></header>
+<main><aside><h2>Планшеты</h2><label>Скважина<select id="well"></select></label><label>Поиск<input id="search" type="search" placeholder="Название планшета"></label><label>Показать<select id="filter"><option value="">Все планшеты</option><option value="scale">С вопросами по шкалам</option><option value="empty">Без размеченных кривых</option></select></label><small id="count"></small><nav id="list" aria-label="Планшеты"></nav></aside>
+<article><p id="message" role="status">Загрузка каталога…</p><div id="detail" hidden>
+<div class="card"><div class="bar"><h2 id="title"></h2><a id="edit">Исправить в редакторе ↗</a></div><div class="bar"><label><input type="checkbox" id="ink" checked> Кривые</label><label><input type="checkbox" id="axes" checked> Шкалы</label><button id="zoomOut" aria-label="Уменьшить масштаб">−</button><label>Масштаб <input id="zoom" type="range" min="1" max="16" step="0.05" value="1" title="Масштаб относительно ширины скана"></label><button id="zoomIn" aria-label="Увеличить масштаб">+</button><output id="zoomValue" for="zoom"></output><button id="zoomFit">По ширине</button><button id="top">К шапке</button><button id="start">К началу кривой</button></div>
+<div class="bar"><strong>Проверить и сохранить</strong><label><input id="compareOn" type="checkbox" checked> Графики рядом</label><label><input id="originalOn" type="checkbox" checked> Исходный скан</label><label><input type="checkbox" role="switch" id="useInterp" checked> Интерполяция</label><select id="interpMethod" aria-label="Метод интерполяции"><option value="linear">Линейная интерполяция</option><option value="pchip">Кубическая с сохранением формы (PCHIP)</option></select><span id="selection"></span></div>
+<div class="compare" id="compare"><div><h3>Скан</h3><div id="view" tabindex="0" aria-label="Скан с разметкой, доступна прокрутка"><div id="plane"></div></div></div><div class="logsCol"><h3>Оцифрованные кривые</h3><div id="tracks" tabindex="0" aria-label="Графики кривых на глубине скана"><canvas id="plot"></canvas></div></div></div>
+<div class="bar exports"><label>Шаг LAS, м <input type="number" id="outputStep" step="any" min="0" value="0.1"></label><button id="saveLas">Скачать LAS</button><button id="saveCsv">CSV точек</button><button id="savePng">PNG видимого участка</button><span id="saveStatus" role="status"></span></div><output id="cursor">Щёлкните на скане, чтобы посмотреть значения всех кривых на выбранной глубине.</output></div>
+<div class="card"><h2>Кривые и калибровка</h2><p id="selectedDepth">Щёлкните по глубине на скане, чтобы сравнить значения кривых.</p><div class="scrolltable"><table><thead><tr><th>На скане</th><th>Кривая</th><th>Точки / участки</th><th>Значение на глубине</th><th>Шкала X</th><th>Отметки X</th></tr></thead><tbody id="rows"></tbody></table></div><div id="depth"></div><div id="xmarks"></div></div></div></article></main>
+<script src="/curve-interpolation.js?v=local-scale-3"></script><script>
+'use strict';
+const $=id=>document.getElementById(id),view=$('view'),plane=$('plane'),params=new URLSearchParams(location.search);
+const fmt=n=>Number(n.toFixed(3)).toLocaleString('ru',{maximumFractionDigits:3});
+let revision=0,cat=[],sheet,d,active=0,visible=[],sequence=0,selectedY=null,scale=1,frame=0,tiles=new Map();
+const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+const element=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+function candidates(){return cat.filter(s=>(!$('well').value||s.well===$('well').value)&&s.name.toLowerCase().includes($('search').value.toLowerCase().trim())&&(!$('filter').value||($('filter').value==='empty'?!s.marked_curves:s.depth_issue||s.curve_issues.some(Boolean))))}
+function listing(selectFirst=false){
+ const items=candidates();$('count').textContent=items.length+' из '+cat.length;
+ $('list').replaceChildren(...items.map(s=>{const b=element('button',s.name);b.className='sheet';b.setAttribute('aria-current',s.id===sheet?.id);b.append(element('small',s.well+' · кривых '+s.marked_curves+(s.depth_issue||s.curve_issues.some(Boolean)?' · проверить шкалы':'')));b.onclick=()=>openSheet(s);return b}));
+ if(selectFirst&&!items.some(s=>s.id===sheet?.id)){if(items.length)openSheet(items[0]);else{sequence++;sheet=d=null;$('detail').hidden=true;$('message').textContent='Нет подходящих планшетов.'}}
+}
+async function openSheet(s){
+ const token=++sequence;sheet=s;d=null;listing();$('detail').hidden=true;$('message').textContent='Загрузка разметки…';
+ try{const response=await fetch('/project/'+s.id,{cache:'no-store'});if(!response.ok)throw Error('Не удалось загрузить разметку');const project=await response.json();if(token!==sequence)return;
+ revision=project.revision;$('saveStatus').textContent='';d=project.drawing||{curves:[],y:[]};active=Math.max(0,d.curves.findIndex(c=>c.parts?.some(p=>p.length)));visible=d.curves.map(()=>true);selectedY=null;$('cursor').textContent='Координаты курсора на скане';
+ history.replaceState(null,'','/review?sheet='+encodeURIComponent(s.id));$('detail').hidden=false;$('message').textContent='';
+ $('title').textContent=s.well+' · '+s.name;$('zoom').value='1';plane.replaceChildren(canvas);tiles.clear();layout();view.scrollTo(0,0);table();jumpStart();draw();
+ }catch(e){if(token===sequence)$('message').textContent=e.message}
+}
+function table(){
+ const rows=$('rows');rows.replaceChildren();d.curves.forEach((c,i)=>{
+ const r=rows.insertRow();if(i===active)r.className='active';const check=document.createElement('input');check.type='checkbox';check.checked=visible[i];check.setAttribute('aria-label','Показать '+c.name);check.onchange=()=>{visible[i]=check.checked;schedule()};r.insertCell().append(check);
+ const b=element('button',c.name);b.style.borderLeft='5px solid '+color(c,i);b.onclick=()=>{active=i;table();jumpStart();schedule()};r.insertCell().append(b);
+ const parts=(c.parts||[]).filter(p=>p.length);r.insertCell().textContent=parts.reduce((n,p)=>n+p.length,0)+' / '+parts.length;
+ r.insertCell().dataset.reading=i;
+ r.insertCell().textContent=(c.kind==='log'?'Логарифмическая':'Линейная')+(c.unit?' · '+c.unit:'');
+ r.insertCell().textContent=(c.x||[]).length+(sheet.curve_issues[i]?' · '+sheet.curve_issues[i]:'');
+ });if(!d.curves.length)rows.insertRow().insertCell().textContent='Кривых пока нет';
+ marks('depth','Глубина, м',d.y,sheet.depth_issue,true);const c=d.curves[active];marks('xmarks',c?'Шкала X · '+c.name:'Шкала X',c?.x,sheet.curve_issues[active],false);$('start').disabled=!c?.parts?.some(p=>p.length);editLink();readings()
+}
+function marks(id,title,arr,issue,isY){const box=$(id);box.replaceChildren(element('strong',title+' '));if(issue)box.append(element('span',' · '+issue+' '));for(const [p,v] of arr||[]){const b=element('button',fmt(p)+' px → '+fmt(v));b.className='pin';b.title='Перейти к отметке на скане';b.onclick=()=>{if(isY)view.scrollTop=p*scale-view.clientHeight/2;else view.scrollLeft=p*scale-view.clientWidth/2;$('axes').checked=true;schedule()};box.append(b)}}
+function editLink(){if(sheet)$('edit').href='/?'+new URLSearchParams({sheet:sheet.id,curve:active,scales:1,y:Math.round(view.scrollTop/scale)})}
+function color(c,i){return c.color||['#1675d1','#bd2878','#00865f'][i%3]}
+function jumpStart(){const p=d?.curves[active]?.parts?.find(p=>p.length)?.[0];if(p)view.scrollTo(Math.max(0,p[0]*scale-view.clientWidth/2),Math.max(0,p[1]*scale-48))}
+function layout(){if(!sheet||!d)return;scale=Math.max(1,view.clientWidth-2)/sheet.w*Number($('zoom').value);$('zoomValue').value=fmt(Number($('zoom').value))+'×';$('zoomOut').disabled=Number($('zoom').value)<=1;$('zoomIn').disabled=Number($('zoom').value)>=16;plane.style.width=sheet.w*scale+'px';plane.style.height=sheet.h*scale+'px';schedule()}
+function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})}
+function reviewMethod(){return $('useInterp').checked?$('interpMethod').value:'none'}
+const slopeCache=new WeakMap();
+function reviewSlopes(part){
+ if(!slopeCache.has(part))slopeCache.set(part,cubicSlopes(part));
+ return slopeCache.get(part);
+}
+function paintTrace(context,curve,toX,top,height){
+ const method=reviewMethod(),lo=top/scale,hi=(top+height)/scale;
+ context.beginPath();
+ for(const part of curve.parts||[]){
+  const slopes=method==='pchip'?reviewSlopes(part):null;
+  if(method==='none'||part.length===1||(method==='pchip'&&!slopes)){
+   for(const [x,y] of part)if(y>=lo&&y<=hi)context.fillRect(toX(x)-1,y*scale-top-1,2.5,2.5);
+   continue;
+  }
+  for(let k=1;k<part.length;k++){
+   const [x,y]=part[k-1],[xx,yy]=part[k];
+   if(Math.max(y,yy)<lo||Math.min(y,yy)>hi)continue;
+   if(!slopes){context.moveTo(toX(x),y*scale-top);context.lineTo(toX(xx),yy*scale-top);continue}
+   const low=Math.max(lo,Math.min(y,yy)),high=Math.min(hi,Math.max(y,yy));
+   const n=Math.max(1,Math.ceil((high-low)*scale/2));
+   for(let j=0;j<=n;j++){
+    const row=low+(high-low)*j/n,sx=toX(curveX(part,k,(row-y)/(yy-y),slopes));
+    if(j===0)context.moveTo(sx,row*scale-top);else context.lineTo(sx,row*scale-top);
+   }
+  }
+ }
+ context.stroke();
+}
+function draw(){
+ if(!sheet||!d)return;const w=view.clientWidth,h=view.clientHeight,left=view.scrollLeft,top=view.scrollTop,level=Math.min(8,Math.max(0,Math.floor(Math.log2(1/scale)))),side=512*(2**level),keep=new Set();
+ for(let y=Math.floor(top/scale/side);y<Math.ceil(Math.min(sheet.h,(top+h)/scale)/side);y++)for(let x=Math.floor(left/scale/side);x<Math.ceil(Math.min(sheet.w,(left+w)/scale)/side);x++){const key=[sheet.id,level,x,y].join('/');keep.add(key);let im=tiles.get(key);if(!im){im=new Image();im.alt='';tiles.set(key,im);im.onerror=()=>{if(tiles.get(key)===im)$('message').textContent='Не удалось загрузить фрагмент скана. Обновите страницу.'};im.src='/tile/'+key;plane.append(im)}Object.assign(im.style,{left:x*side*scale+'px',top:y*side*scale+'px',width:Math.min(side,sheet.w-x*side)*scale+'px',height:Math.min(side,sheet.h-y*side)*scale+'px'})}
+ for(const [k,im] of tiles)if(!keep.has(k)){im.remove();tiles.delete(k)}
+ const ratio=devicePixelRatio||1;canvas.width=Math.ceil(w*ratio);canvas.height=Math.ceil(h*ratio);Object.assign(canvas.style,{left:left+'px',top:top+'px',width:w+'px',height:h+'px'});ctx.scale(ratio,ratio);
+ if($('ink').checked)d.curves.forEach((c,i)=>{if(!visible[i])return;ctx.strokeStyle=ctx.fillStyle=color(c,i);ctx.lineWidth=i===active?2:1.4;paintTrace(ctx,c,x=>x*scale-left,top,h)});
+ if($('axes').checked){function guide(x,y,isY,text){ctx.strokeStyle='#79417f';ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(isY?w:x,isY?y:h);ctx.stroke();ctx.setLineDash([]);ctx.font='bold 12px system-ui';const a=Math.max(0,Math.min(w-ctx.measureText(text).width-8,x+2)),b=isY?Math.max(14,y-2):16;ctx.fillStyle='#fff';ctx.fillRect(a,b-13,ctx.measureText(text).width+6,16);ctx.fillStyle='#532759';ctx.fillText(text,a+3,b)}
+ for(const [p,v] of d.y||[]){const y=p*scale-top;if(y>=0&&y<h)guide(0,y,true,fmt(v)+' м')}
+ for(const [p,v] of d.curves[active]?.x||[]){const x=p*scale-left;if(x>=0&&x<w)guide(x,0,false,fmt(v))}}
+ if(selectedY!==null){const y=selectedY*scale-top;ctx.strokeStyle='#006d75';ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();ctx.setLineDash([])}
+ window.drawReviewTracks?.();editLink()
+}
+const readingCache=new WeakMap();
+function physicalCurve(c,i){
+ const axes=Object.keys(c).filter(k=>/^x[1-9]\d*$/.test(k)&&c[k]?.length>=2).map(k=>c[k]);
+ if(sheet.curve_issues[i]||(!c.depthTies?.length&&!c.scaleZeroPx?.length&&!c.scaleGain?.length&&!c.scaleBands?.length&&!axes.length))return c;
+ if(!readingCache.has(c)){
+  const parts=c.parts.map(part=>part.map(([x,y,tag])=>[scaledReading(c,x,y,value,tag),depthRow(c,y)]));
+  const marks=[c.x,...axes].find(axis=>axis?.length>=2).map(([,v])=>[v,v]);
+  readingCache.set(c,{...c,parts,x:marks,kind:'linear'});
+ }
+ return readingCache.get(c);
+}
+function readings(){
+ const y=selectedY,depth=y===null||sheet.depth_issue?null:value(d.y,y,false);
+ $('selectedDepth').textContent=y===null?'Щёлкните по глубине на скане, чтобы сравнить значения кривых.':'Выбранный уровень · '+fmt(y)+' px'+(Number.isFinite(depth)?' · '+fmt(depth)+' м':'');
+ for(const cell of $('rows').querySelectorAll('[data-reading]')){
+  const i=+cell.dataset.reading,c=physicalCurve(d.curves[i],i),xs=[];
+  if(y===null){cell.textContent='—';continue}
+  for(const part of c.parts||[]){
+   const method=reviewMethod(),slopes=method==='pchip'?reviewSlopes(part):null;
+   if(method==='none'||(method==='pchip'&&!slopes)){
+    for(const [x,row] of part)if(Math.round(row)===y)xs.push(x);
+    continue;
+   }
+   if(part.length===1 && Math.round(part[0][1])===y)xs.push(part[0][0]);
+   for(let k=1;k<part.length;k++){
+    const [a,b]=[part[k-1],part[k]];
+    if(y<Math.min(a[1],b[1])||y>Math.max(a[1],b[1]))continue;
+    if(a[1]===b[1])xs.push(a[0],b[0]);else xs.push(curveX(part,k,(y-a[1])/(b[1]-a[1]),slopes));
+   }
+  }
+  const calibrated=!sheet.curve_issues[i],nums=xs.map(x=>calibrated?value(c.x,x,c.kind==='log'):x).filter(Number.isFinite);
+  const labels=[...new Set(nums.map(fmt))];cell.textContent=labels.length?labels.join(' / ')+(calibrated?' '+(c.unit||''):' px'):'Нет точек';
+ }
+}
+view.onclick=e=>{if(!d)return;selectedY=Math.max(0,Math.min(sheet.h-1,Math.round((e.clientY-view.getBoundingClientRect().top+view.scrollTop)/scale)));readings();schedule()};
+function value(marks,p,log){const a=[...(marks||[])].sort((a,b)=>a[0]-b[0]);if(a.length<2)return null;let i=1;while(i<a.length-1&&a[i][0]<p)i++;const [[x,v],[xx,vv]]=[a[i-1],a[i]],t=(p-x)/(xx-x);return log?v*(vv/v)**t:v+(vv-v)*t}
+view.onpointermove=e=>{if(!d)return;const r=view.getBoundingClientRect(),x=(e.clientX-r.left+view.scrollLeft)/scale,y=(e.clientY-r.top+view.scrollTop)/scale,c=d.curves[active],z=sheet.depth_issue?null:value(d.y,depthRow(c,y),false),v=sheet.curve_issues[active]?null:scaledReading(c,x,y,value,c.inputScale||1);$('cursor').textContent='Курсор · '+Math.round(x)+', '+Math.round(y)+' px'+(Number.isFinite(z)?' · глубина '+fmt(z)+' м':'')+(Number.isFinite(v)?' · '+c.name+' '+fmt(v)+' '+(c.unit||''):'')};
+view.onscroll=schedule;
+function zoomAt(factor,x=view.clientWidth/2,y=view.clientHeight/2){
+ if(!d)return;
+ const sx=(view.scrollLeft+x)/scale,sy=(view.scrollTop+y)/scale;
+ $('zoom').value=factor;layout();view.scrollTo(sx*scale-x,sy*scale-y);schedule();
+}
+$('zoom').oninput=()=>zoomAt(Number($('zoom').value));
+$('zoomOut').onclick=()=>zoomAt(Number($('zoom').value)/1.25);
+$('zoomIn').onclick=()=>zoomAt(Number($('zoom').value)*1.25);
+$('zoomFit').onclick=()=>zoomAt(1);
+for(const area of [view,$('tracks')]){
+ area.addEventListener('wheel',e=>{
+  if(!(e.ctrlKey||e.metaKey)||!e.deltaY||!d)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const rect=area.getBoundingClientRect(),x=area===view?e.clientX-rect.left:view.clientWidth/2;
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?view.clientHeight:1);
+  zoomAt(Number($('zoom').value)*Math.exp(-Math.max(-150,Math.min(150,delta))*.01),x,e.clientY-rect.top);
+ },{passive:false});
+}
+$('top').onclick=()=>view.scrollTo(0,0);$('start').onclick=jumpStart;$('ink').onchange=$('axes').onchange=schedule;
+for(const id of ['search','well','filter'])$(id).oninput=()=>listing(true);
+new ResizeObserver(layout).observe(view);
+(async()=>{const r=await fetch('/catalog?review=true',{cache:'no-store'});if(!r.ok)throw Error('Каталог недоступен');cat=await r.json();$('well').append(new Option('Все скважины',''),...[...new Set(cat.map(s=>s.well))].map(w=>new Option(w,w)));const s=cat.find(s=>s.id===params.get('sheet'))||cat[0];if(s)await openSheet(s);else $('message').textContent='Нет доступных планшетов.'})().catch(e=>$('message').textContent=e.message);
+</script><script src="/review-plot.js?v=local-scale-3"></script></html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Проверка скважины · ГИС</title>
+<style>
+*{box-sizing:border-box} :root{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#142f32;background:#f2f5f4;--pine:#0b6656;--ink:#143c37;--rule:#d8e1de;--fog:#687d7c;--paper:#fff;--warm:#af4a0b;font-variant-numeric:tabular-nums}
+body,h1,h2,p{margin:0}body{display:flex;flex-direction:column;height:100dvh}button,input,select,textarea,a{font:inherit;color:inherit}button,select,input,textarea,.link{border:1px solid #cbd9d5;background:white;border-radius:7px;min-height:34px;padding:6px 10px;max-width:100%}select{padding-right:22px;text-overflow:ellipsis;min-width:0}button,select,a{cursor:pointer}button,.link{display:inline-flex;gap:6px;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;font-weight:550}
+button:hover,.link:hover{border-color:var(--pine);background:#eff8f5}button:disabled,select:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #80bfcd;outline-offset:1px}
+button.primary{background:var(--pine);color:white;border-color:var(--pine)}button.primary:hover{background:#064c42}button[aria-pressed=true]{background:#e2f1ed;border-color:#509388;color:#095949}
+button.orange,button#pen[aria-pressed=true]{background:#fff1df;border-color:#e4ac73;color:#94400d}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+header{background:#133d39;color:white;min-height:62px;padding:10px 20px;display:flex;gap:14px;align-items:center}header h1{font-size:18px;font-weight:600;white-space:nowrap;letter-spacing:-.3px}header .logo{width:31px;height:31px;color:#a6e2ca}header button,header .link{border-color:#ffffff45;color:white;background:transparent}header button:hover,header .link:hover{background:#ffffff18;border-color:#8ecab8}#well{color:#143831;max-width:225px;width:185px;font-weight:600;margin-left:4px}#scope{font-size:13px;color:#c1dad4}#refresh{margin-left:auto}
+main{min-height:0;display:grid;grid-template-columns:310px minmax(0,1fr);flex:1}
+aside{background:white;border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
+.filters{padding:16px;border-bottom:1px solid var(--rule)}
+.row{display:flex;align-items:center;gap:8px;min-width:0}.spread{justify-content:space-between}.row>*{min-width:0}h2{font-size:16px;letter-spacing:-.2px}small,.muted{color:var(--fog);font-size:12px}
+#progressText{font-size:13px;font-weight:600;color:var(--pine)}
+progress{appearance:none;display:block;margin:10px 0;width:100%;height:5px;border:0;border-radius:6px;background:#e6eeeb}
+progress::-webkit-progress-bar{background:#e6eeeb;border-radius:6px}progress::-webkit-progress-value{background:#219677;border-radius:6px}
+#counts{font-size:12px;color:#637572;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:3px 9px}
+.filters select{display:block;width:100%;font-size:13px;min-height:32px;padding:5px 2px 5px 7px}#sheetFilter{flex:1}#curveFilter{flex:1.12}.filters .row+.row,.filters .row+select,.filters select+.row{margin-top:7px}#level{flex:1}#kind{flex:1.35}#status{font-weight:550;color:var(--pine)}
+#listHead{font-size:12px;display:flex;justify-content:space-between;align-items:center;padding:10px 16px 8px;color:#526967;border-bottom:1px solid #e6eeeb;background:#f8faf9}#sort{font-size:12px;border:0;min-height:22px;padding:1px 14px 1px 2px;background:transparent}
+#list{overflow:auto;min-height:0;flex:1}#list button{border:0;border-radius:0;border-bottom:1px solid #e5ebe8;padding:12px 15px 12px 18px;text-align:left;width:100%;display:block;position:relative;font-size:13px;line-height:1.45;font-weight:450}
+#list button[aria-current=true]{background:#e6f4ef;box-shadow:inset 4px 0 var(--pine)}.itemName{overflow:hidden;text-overflow:ellipsis;margin:3px 0;color:#3c585a}.level{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#77421c}.level:before{content:'';width:7px;height:7px;border-radius:50%;background:#df9632;flex-shrink:0}.p0:before{background:#f27911}.p1:before{background:#c64542}.p1{color:#a5363a}.p3:before{background:#6f92ac}.p3{color:#456886}.p0{color:#b24b00}.ok:before{background:#178164}.ok{color:#0a7156}
+#list strong{font-size:14px;color:#143a3a;font-weight:630}#list small{font-size:12px;flex-shrink:0}.pill{display:inline-flex;align-items:center;font-size:12px;color:var(--pine);background:#e8f4ef;border-radius:5px;padding:3px 7px;white-space:nowrap}
+#board{min-width:0;min-height:0;display:flex;flex-direction:column;padding:17px 20px 14px;gap:12px;overflow:auto}
+.topline{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}#heading{font-size:22px;line-height:1.22;letter-spacing:-.45px;font-weight:650;margin:5px 0}#reason{font-size:14px;color:#435e60;max-width:90ch}.nav button{padding:6px 8px}.nav{white-space:nowrap;flex-shrink:0;margin-top:3px}#position{font-size:13px;min-width:62px;text-align:center}
+#tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#tools button,#tools a{font-size:13px;min-height:32px;padding:5px 9px}
+#zoomval{color:#425a5a;font-size:13px;min-width:44px;text-align:center}#zoomval+button{margin-right:2px}.divider{height:21px;border-left:1px solid #d1dcd8;margin:0 3px}#edit{margin-left:auto}
+#views{flex:1 0 270px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:260px}
+.panel{display:flex;flex-direction:column;min-height:0;background:#fff;border:1px solid #cddad7;border-radius:10px;overflow:hidden}
+.cap{height:40px;flex-shrink:0;padding:0 11px;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.cap select{border:0;background:transparent;font-weight:600;min-height:28px;padding:2px 20px 2px 0;flex:1}
+.cap small{margin-left:auto;white-space:nowrap;font-weight:450}.dot{width:9px;height:9px;border-radius:50%;background:#0868dc;flex-shrink:0}.ell{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.canvas{position:relative;flex:1;min-height:0;background:#e8edea}canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}body.pen #trace{cursor:crosshair}
+.readout{min-height:30px;font-size:12px;padding:6px 10px;color:#455e5d;background:#fbfcfc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--rule)}
+body.ranging canvas{cursor:ns-resize}
+#tools .intervalTools{display:inline-flex;gap:0}
+#tools #interval{border-radius:7px 0 0 7px}
+#tools #restoreInterval{border-radius:0 7px 7px 0;border-left:none;padding:4px 6px}
+#actions{border:1px solid #d3dfdc;border-radius:10px;padding:11px 12px;background:white}
+#actions .row{flex-wrap:wrap;gap:7px}#note{flex:1;min-width:135px;font-size:13px}#actions button{font-size:13px}#decide{margin-top:10px}#reset{margin-left:auto}
+#foot{min-height:17px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;color:#697c79}#notice{color:#135f51}#notice.bad{color:#ae3d22}#keys{white-space:nowrap}
+#blank{padding:30px;align-self:center;max-width:570px;text-align:center}#blank p{margin:12px 0 20px}#list .none{padding:24px;color:var(--fog)}
+#dirtyBar{background:#fff5da;padding:9px 16px;color:#825321;font-size:13px}
+#dirtyBar button{padding:3px 9px;min-height:26px;margin-left:8px}
+[hidden]{display:none!important}
+@media(min-width:1650px){main{grid-template-columns:350px minmax(0,1fr)}#board{padding:22px 26px;gap:16px}}
+@media(max-height:820px){#board{gap:8px;padding:10px 14px}#heading{font-size:19px;margin:3px 0}header{min-height:52px;padding:8px 14px}#actions{padding:8px 10px}#decide{margin-top:7px}.filters{padding:12px 14px}.cap{height:34px}}
+@media(max-width:1210px){main{grid-template-columns:270px minmax(0,1fr)}#board{padding:12px;gap:8px}#scope,#keys{display:none}header{gap:9px}#actions button{padding:6px 8px}#tools button,#tools a{padding:5px 7px}.filters{padding:12px}#sheetFilter,#kind{flex:1}#heading{font-size:19px}}
+@media(max-width:950px){header{flex-wrap:wrap;height:auto;min-height:fit-content}header .logo,#back,#scope{display:none}header h1{font-size:16px}main{grid-template-columns:minmax(0,1fr)}aside{display:none}body.queued aside{display:flex}body.queued #board,body.queued #blank{display:none}#mobile{display:inline-flex!important}.topline{flex-wrap:wrap}.nav{margin:0}#views{flex-basis:300px}#board{padding:10px}#well{width:144px}#edit,#reset{margin-left:0}}
+@media(max-width:630px){header{padding:9px}header h1{width:100%}header button{font-size:12px;padding:6px}#views{grid-template-columns:1fr;grid-template-rows:repeat(2,270px);flex-basis:550px}.readout{min-height:24px;padding:3px 8px}#tools .divider,.cap small{display:none}#actions #note{min-width:100%}}
+</style></head>
+<body>
+<header>
+<svg class="logo" viewBox="0 0 32 32"><rect x="3" y="2" width="26" height="28" rx="4"/><path d="M11 3v26M5 10h3M5 16h3M5 22h3M19 3l-4 5 9 4-9 5 8 4-5 4 2 4"/></svg>
+<h1>Проверка скважины</h1>
+<select id="well" aria-label="Скважина"></select><span id="scope"></span>
+<button id="mobile" hidden>Очередь</button>
+<button id="refresh" title="Пересчитать очередь по сохранённой разметке"><svg viewBox="0 0 24 24"><path d="M20 6v6h-6M4 18v-6h6M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></svg>Обновить</button>
+<button id="download" title="Скачать решения, комментарии и направления в JSON">Выгрузить решения</button>
+<a id="back" class="link" href="/">Редактор ↗</a>
+</header>
+<div id="dirtyBar" hidden role="alert"></div>
+<main>
+<aside>
+<div class="filters">
+<div class="row spread"><h2>Очередь проверки</h2><span id="progressText">—</span></div>
+<progress id="progress" max="1" value="0" aria-label="Проверено"></progress>
+<div id="counts"></div>
+<select id="status" aria-label="Статус проверки"><option value="todo">К проверке</option><option value="fix">На правку</option><option value="later">Отложено</option><option value="corrected">Повторная проверка</option><option value="approved">Подтверждено</option><option value="empty">Нет данных</option><option value="all">Все статусы</option></select>
+<div class="row"><select id="sheetFilter" aria-label="Планшет"></select><select id="curveFilter" aria-label="Кривая"></select></div>
+<div class="row"><select id="kind" aria-label="Вид проверки"></select><select id="level" aria-label="Приоритет"><option value="">Приоритет</option><option value="0">Пометки</option><option value="1">Высокий</option><option value="2">Средний</option><option value="3">Низкий</option></select></div>
+</div>
+<div id="listHead"><span id="total"></span><select id="sort" aria-label="Сортировка"><option value="priority">По приоритету</option><option value="depth">По глубине</option><option value="sheet">По планшетам</option></select></div>
+<nav id="list" aria-label="Интервалы"></nav>
+</aside>
+<section id="blank"><h2 id="blankTitle">Сверяю кривые со сканами…</h2><p id="blankText">Собираю разрывы, пометки и расхождения записей.</p><button id="clear" hidden>Сбросить фильтры</button></section>
+<section id="board" hidden>
+<div class="topline"><div>
+<div class="row"><span id="tag" class="level"></span><span id="flag" class="pill"></span></div>
+<h2 id="heading"></h2><p id="reason"></p>
+</div>
+<div class="row nav"><button id="prev" title="Предыдущий интервал (←)" aria-label="Предыдущий интервал"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span id="position"></span><button id="next" title="Следующий интервал (→)" aria-label="Следующий интервал"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+<div id="tools">
+<button id="minus" aria-label="Отдалить">−</button><span id="zoomval"></span><button id="plus" aria-label="Приблизить">+</button>
+<button id="fit">К интервалу</button><span class="divider"></span>
+<button id="all" aria-pressed="false">Все кривые</button>
+<span class="intervalTools"><button id="interval" aria-pressed="false" title="Протяните от начала до конца на любой панели (I)"><svg viewBox="0 0 24 24"><path d="M3 4h18M3 20h18M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/></svg>Интервал</button><button id="restoreInterval" title="Вернуть исходные границы" aria-label="Вернуть исходные границы" disabled>↶</button></span>
+<button id="alt" aria-pressed="false" title="Проверить возможный ход штриха. Разметка не меняется.">Другой вариант</button>
+<button id="pen" aria-pressed="false" title="Нарисовать направление на правой панели (D)"><svg viewBox="0 0 24 24"><path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/></svg>Направление</button>
+<a id="edit" class="link" href="/" target="_blank" rel="noopener">Править в редакторе ↗</a>
+</div>
+<div id="views">
+<div class="panel"><div class="cap"><select id="compare" aria-label="Сравнить с"></select><small id="refLabel"></small></div><div class="canvas"><canvas id="raw" aria-label="Исходный скан или запись для сравнения"></canvas></div><div class="readout" id="readRaw"></div></div>
+<div class="panel"><div class="cap"><i class="dot"></i><span id="name" class="ell"></span><small id="rightLabel"></small></div><div class="canvas"><canvas id="trace" aria-label="Оцифровка и инструмент направления"></canvas></div><div class="readout" id="readTrace"></div></div>
+</div>
+<div id="actions">
+<div class="row"><input id="note" type="text" maxlength="3000" autocomplete="off" placeholder="Комментарий к интервалу…" aria-label="Комментарий к интервалу"><button id="cross">Пересечение с кривой</button><button id="undoStroke" disabled>Убрать штрих</button><button id="store">Сохранить</button></div>
+<div class="row" id="decide">
+<button class="primary" data-state="approved" title="Подтвердить (1)">✓ Верно</button>
+<button class="orange" data-state="fix" title="В очередь на ручную правку (2)">На правку</button>
+<button data-state="empty" title="Подтвердить отсутствие данных (3)">Пустой интервал</button>
+<button data-state="later" title="Вернуться позже (4)">Отложить</button>
+<button data-state="corrected" title="Проверить результат исправления">Исправлено</button>
+<button id="reset" data-state="open">Вернуть в очередь</button>
+</div>
+</div>
+<div id="foot"><span id="notice" role="status"></span><span id="keys">← → интервалы　 1–4 решение　 D направление</span></div>
+</section>
+</main><script src="/curve-interpolation.js?v=local-scale-3"></script><script src="/well-review.js?v=local-scale-3"></script>
+</body></html>

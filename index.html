@@ -1,0 +1,2652 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ручная оцифровка ГИС</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#17332e;background:#edf0ed}header,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{background:#163a34;color:white;padding:12px 18px}h1{font-size:18px;margin:0 18px 0 0}header select{max-width:37vw}main{display:grid;grid-template-columns:255px 1fr;height:calc(100dvh - 55px)}aside{background:#fafbf8;padding:16px;overflow:auto;border-right:1px solid #c8d2ca}h2{font-size:14px;margin:18px 0 8px}h2:first-child{margin-top:0}select,input,button{font:inherit;border:1px solid #b5c7bd;border-radius:6px;background:white;padding:6px;color:#18352e}button{cursor:pointer}button[aria-pressed=true]{background:#14624f;color:white}small{display:block;line-height:1.45;color:#466457;margin:8px 0}aside select{width:100%}.stage{display:flex;flex-direction:column;min-width:0;min-height:0}canvas{flex:1;min-height:0;width:100%;touch-action:none;cursor:crosshair;background:#dce2dc}footer{background:#fff;padding:7px 12px;min-height:36px}#save{margin-left:auto}#info{min-height:38px}#error{color:#9d331b}input[type=color]{width:35px}kbd{font-family:inherit;font-weight:bold}@media(max-width:700px){main{grid-template-columns:185px 1fr}aside{padding:8px}}
+#scales summary,#postprocess summary{cursor:pointer;font-weight:600}canvas.eraser{cursor:var(--erase-cursor,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='12' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='14' cy='14' r='12' fill='none' stroke='%23243b35'/%3E%3C/svg%3E") 14 14,crosshair)}
+body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+main{height:auto;min-height:0;grid-template-columns:clamp(245px,24vw,305px) minmax(0,1fr)}
+header{gap:10px}header select{min-width:0}
+aside{background:#fff;scrollbar-gutter:stable;padding:16px}aside select{margin:3px 0}
+aside label{display:block;margin:6px 0}aside input[type=number]{width:74px}
+aside .row{margin:5px 0}aside h2{font-size:15px}
+aside details{border-top:1px solid #dce5df;padding:0 2px}
+aside summary{cursor:pointer;font-weight:600;padding:10px 0}
+aside details[open]{padding-bottom:8px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#f8faf8;border-bottom:1px solid #c8d2ca;padding:8px 12px}
+.tools .row:last-child{margin-left:auto}
+button{padding:6px 9px}button:enabled:hover{border-color:#327562}button:disabled{color:#758079;background:#f3f5f3;cursor:default}
+:focus-visible{outline:2px solid #167758;outline-offset:2px}
+#undoRectify:not([hidden]){display:block;margin:8px 0}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,2fr)}aside{border-bottom:1px solid #b5c7bd}header{padding:7px 12px}header h1{width:100%;font-size:16px}header select{max-width:46%;flex:1}.tools{gap:4px;padding:4px}.tools .row{gap:4px}.tools button{font-size:13px}}
+#alignmentHUD{background:#fff4d8;border-bottom:2px solid #d88a00;padding:10px 16px;line-height:1.5}#alignmentHUD[hidden]{display:none}#alignmentHUD strong{display:block;color:#734300}#alignmentHUD span{display:block;color:#5e4d30}#alignmentStatus{background:#fff4d8;padding:8px;border-radius:6px;color:#614500}#applyRectify:enabled{background:#14624f;color:white}
+canvas.resizeEdge:not(.eraser){cursor:ew-resize}
+.tools{background:#f3f7f5;gap:6px 12px}
+.tools>.row:first-child{flex-basis:100%;gap:4px;padding-bottom:6px;border-bottom:1px solid #d4dfd8}
+.tools button[aria-pressed=true]{box-shadow:inset 0 -2px #0b4637}
+aside details[open]>summary{color:#14624f}
+aside button,#fragmentOptions button{max-width:100%}
+#gap,#extendRun{border-color:#83ab9e;color:#115844;background:#eff7f3;font-weight:600}
+#deleteCurve,#removeSheet{color:#873b30}
+@media(max-width:700px){
+ .tools{max-height:36%;overflow:auto}
+ .tools>.row:first-child{flex-wrap:nowrap;overflow-x:auto}
+ .tools>.row:first-child button{flex:none}
+ header select{width:0}
+}
+#mark::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M6%2017l5-10%207%208%20M4%2017a2%202%200%201%200%204%200a2%202%200%201%200-4%200%20M9%207a2%202%200%201%200%204%200a2%202%200%201%200-4%200%20M16%2015a2%202%200%201%200%204%200a2%202%200%201%200-4%200%22%2F%3E%3C%2Fsvg%3E")}
+#move::before,#rename::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020l5-1L20%208l-4-4L5%2015z%20M13%207l4%204%22%2F%3E%3C%2Fsvg%3E")}
+#pull::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M2%2018c7%200%203-12%2010-12s3%2012%2010%2012%20M12%2015v6m-3-3%203%203%203-3%22%2F%3E%3C%2Fsvg%3E")}
+#fragment::before,#region::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M4%209V4h5m6%200h5v5m0%206v5h-5m-6%200H4v-5%20M8%2012h8m-3-3%203%203-3%203%22%2F%3E%3C%2Fsvg%3E")}
+#erase::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%2014l11-11%207%207-10%2011H9z%20M8%209l7%207%20M11%2021h10%22%2F%3E%3C%2Fsvg%3E")}
+#pan::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M8%2012V6a1.5%201.5%200%200%201%203%200v5-7a1.5%201.5%200%200%201%203%200v7-6a1.5%201.5%200%200%201%203%200v7-4a1.5%201.5%200%200%201%203%200v6q0%207-6%207h-2q-3%200-5-3l-4-6q0-3%203-1l2%202z%22%2F%3E%3C%2Fsvg%3E")}
+#undo::before,#undoRectify::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M8%204L3%209l5%205%20M4%209h9a7%207%200%200%201%200%2014%22%2F%3E%3C%2Fsvg%3E")}
+#gap::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%2017l5-7m7%204%206-9%20M9%2019l5-15%22%2F%3E%3C%2Fsvg%3E")}
+#extendRun::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M5%203v9q0%204%205%204h9m-4-4%204%204-4%204%20M10%204l1%203%203%201-3%201-1%203-1-3-3-1%203-1z%22%2F%3E%3C%2Fsvg%3E")}
+#extendApply::before,#accept::before,#finishAxis::before,#approveFragment::before,#applyRectify::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012l6%206L21%206%22%2F%3E%3C%2Fsvg%3E")}
+#add::before,#addScale::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M12%204v16%20M4%2012h16%22%2F%3E%3C%2Fsvg%3E")}
+#deleteCurve::before,#removeSheet::before,#openTrash::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%206h18%20M8%206V3h8v3%20M6%206l1%2015h10l1-15%20M10%209v8m4-8v8%22%2F%3E%3C%2Fsvg%3E")}
+#grid::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%203h18v18H3z%20M9%203v18m6-18v18%20M3%209h18M3%2015h18%22%2F%3E%3C%2Fsvg%3E")}
+#scale::before,#depth::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%2016L16%203l5%205L8%2021z%20M7%2013l3%203m0-6%202%202m1-5%203%203%22%2F%3E%3C%2Fsvg%3E")}
+#exportLAS::before,#exportXLSX::before,#csv::before,#backup::before,#wellExport::before,#batchExport::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M12%203v12m-5-5%205%205%205-5%20M4%2016v5h16v-5%22%2F%3E%3C%2Fsvg%3E")}
+#smooth::before,#processWhole::before,#applyInterp::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M2%2017c4%200%204-11%209-11s5%2013%2011%208%22%2F%3E%3C%2Fsvg%3E")}
+#fit::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%205v14m18-14v14%20M6%2012h12m-9-3-3%203%203%203m6-6%203%203-3%203%22%2F%3E%3C%2Fsvg%3E")}
+#convertCurve::before{--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M3%207h17m-4-4%204%204-4%204%20M21%2017H4m4-4-4%204%204%204%22%2F%3E%3C%2Fsvg%3E")}
+#mark::before,#move::before,#rename::before,#pull::before,#fragment::before,#region::before,#erase::before,#pan::before,#undo::before,#undoRectify::before,#gap::before,#extendRun::before,#extendApply::before,#accept::before,#finishAxis::before,#approveFragment::before,#applyRectify::before,#add::before,#addScale::before,#deleteCurve::before,#removeSheet::before,#openTrash::before,#grid::before,#scale::before,#depth::before,#exportLAS::before,#exportXLSX::before,#csv::before,#backup::before,#wellExport::before,#batchExport::before,#smooth::before,#processWhole::before,#applyInterp::before,#fit::before,#convertCurve::before{content:"";display:inline-block;width:1.09em;height:1.09em;vertical-align:-.18em;margin-right:.38em;background:currentColor;mask:var(--glyph) center/contain no-repeat;-webkit-mask:var(--glyph) center/contain no-repeat}
+#sweepPanel:not([hidden]){display:flex;flex:1 1 270px;min-width:0;align-items:center;gap:6px;overflow-x:auto;white-space:nowrap;container-type:inline-size}
+#sweepPanel>*{flex:none}
+.tools.roomForTwoRows #sweepPanel{flex-basis:100%}
+footer{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;height:36px;flex-shrink:0}
+#sweepPanel button,#sweepPanel select{padding:5px 7px;font-size:13px}
+#reviewList{max-width:210px;background:#fff5e6;border-color:#efb670}
+#reviewRemove:enabled,#reviewClear:enabled{color:#953d16}
+#sweepPanel #sweepStatus{font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis}
+#sweepName{max-width:165px;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:1030px){#sweepStatus{display:none}}
+@container (max-width:880px){#sweepName{display:none}}
+@container (max-width:735px){#sweepPanel label{font-size:12px}#reviewList{max-width:160px}}
+@container (max-width:655px){#sweepPanel button,#sweepPanel select{padding:5px 4px;font-size:12px}#reviewList{max-width:132px}}
+#sweepPanel button:disabled{opacity:.55}
+#sweep{border-color:#168566}
+#soloCurve{width:100%;margin:7px 0 2px;line-height:1.3;text-wrap:balance}
+.tools.keepHeight{height:var(--annotation-height,auto);max-height:100%;overflow:auto;align-content:flex-start;flex-shrink:0}
+#memoBar:not([hidden]){display:flex;flex:1 1 260px;min-width:0;align-items:center;gap:6px;overflow-x:auto;white-space:nowrap;container-type:inline-size}
+#memoBar>*{flex:none}
+@container (max-width:680px){#memoHint{display:none}}
+#memoBar :is(button,select){padding:5px 8px;font-size:13px}
+#memoList{max-width:min(310px,35vw)}
+#memoBar small{flex:1;overflow:hidden;text-overflow:ellipsis;margin:0;color:#513780}
+#memoDialog{border:1px solid #cfc5e4;border-radius:14px;color:#17332e;width:min(510px,94vw);padding:20px;box-shadow:0 12px 48px #13292e40}
+#memoDialog::backdrop{background:#10232d26}
+#memoDialog h3{margin:0 0 6px}
+#memoText{display:block;width:100%;margin:12px 0 8px;padding:10px;font:inherit}
+#memoDialog [data-phrase]{background:#f5efff;border-color:#cfc0ef;color:#513780;font-size:13px}
+#memoSubmit{background:#116654;color:white}
+#memoDelete{color:#a03928}
+#approveSheet{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;margin-bottom:8px;font-weight:600;border-color:#51907b}
+#approveSheet[aria-pressed=true]{background:#14624f;color:white}
+#approveSheet[aria-pressed=true]::after{content:"Снять";margin-left:auto;font-size:12px;font-weight:400;text-decoration:underline;text-underline-offset:2px}
+#approveSheet:disabled{opacity:.7}
+#sheetNotesOpen{width:100%;display:flex;align-items:center;justify-content:space-between;font-weight:600;background:#eff7f3;border-color:#accfc1}
+#sheetNotesCount{border-radius:1em;background:#14624f;color:white;padding:1px 8px;font-size:13px}
+#sheetNotesDialog{color:#17332e;width:min(540px,94vw);max-height:88dvh;border:1px solid #b5c7bd;border-radius:14px;padding:20px;box-shadow:0 12px 48px #13292e40}
+#sheetNotesDialog::backdrop{background:#10232d35}
+#sheetNotesDialog h2{margin:0;font-size:19px}
+#sheetNotesDialog .row{justify-content:space-between}
+#sheetNoteText{width:100%;display:block;resize:vertical;font:inherit;line-height:1.45;border:1px solid #abc5bb;border-radius:7px;padding:10px;margin:12px 0 8px}
+#sheetNoteSubmit:enabled{background:#116654;color:white}
+#sheetNoteList article{border-top:1px solid #d5e4de;padding:12px 0 4px}
+#sheetNoteList p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:0 0 6px}
+#sheetNoteList button{padding:4px 7px;font-size:13px}
+#sheetNoteList button:last-child{color:#953d16}
+#sheetNoteList time{margin-right:auto;font-size:12px;color:#516c63}
+.tools>.row:first-child button{padding-inline:7px}
+#extract::before{content:"";display:inline-block;width:1.12em;height:1.12em;vertical-align:-.18em;margin-right:.38em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' fill='none' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M8 8L21 21M8 16L21 3'/%3E%3C/svg%3E") center/contain no-repeat}
+#extractBar:not([hidden]){display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 270px;white-space:nowrap;overflow-x:auto}
+#extractBar :is(button,select){padding:5px 7px;font-size:13px}
+#extractHint{font-size:13px;overflow:hidden;text-overflow:ellipsis;color:#79410b}
+#assignScale{width:100%;margin-top:5px}
+#assignScale:enabled{color:#0f5a48;border-color:#94baab}
+#scaleDialog{width:min(466px,94vw);color:#17332e;border:1px solid #b5c7bd;border-radius:14px;padding:20px;box-shadow:0 12px 48px #13292e40}
+#scaleDialog::backdrop{background:#10232d35}
+#scaleDialog h2{margin:0;font-size:19px}
+#scaleDialog label{display:block;font-weight:600;margin-top:12px}
+#scaleDialog select{display:block;width:100%;margin-top:4px;font-weight:400}
+#scaleDialog .row{justify-content:flex-end;margin-top:18px}
+#scaleSummary{overflow-wrap:anywhere;line-height:1.4;margin:8px 0}
+#scaleHint{border-radius:7px;background:#eff7f3;padding:10px;font-size:13px}
+#scaleHint.warn{background:#fff2dc;color:#733900}
+#commitScale:enabled,#extractApply:enabled{color:white;background:#116654}
+#curveLegend{margin:8px 0 4px;padding:0;border-bottom:1px solid #dce5df}
+#curveLegend summary{padding:8px 0}
+#legendCount{float:right;border-radius:12px;padding:2px 7px;background:#edf4f1;color:#3e6458;font-size:12px;font-weight:500}
+#legendList{max-height:clamp(128px,27vh,260px);overflow:auto;padding:2px}
+#legendList button{width:100%;display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:8px;text-align:left;border:1px solid transparent;padding:5px 6px;line-height:1.3;font-size:13px;overflow-wrap:anywhere}
+#legendList button+button{margin-top:2px}
+#legendList button[aria-current=true]{border-color:#9bc6b6;background:#ecf7f1;color:#0b5744;font-weight:650}
+#legendList button:hover{border-color:#43826e;background:#f3f8f6}
+#legendList svg{background:#f2f4f3;border-radius:5px}
+#legendList small,#legendHint{font-size:12px;font-weight:400;margin:1px 0 0;line-height:1.35}
+#legendHint{margin:4px 2px 8px}
+#legendList [data-scale]{display:inline-block;padding:1px 4px;margin:2px 3px 1px 0;background:#e4eeea;border-radius:4px;color:#245a47;white-space:nowrap;font-variant-numeric:tabular-nums}
+#legendList [data-scale]:hover{color:white;background:#12614e}
+.depthStretch{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.depthStretch select{padding-block:5px;cursor:pointer;font-variant-numeric:tabular-nums}
+.depthStretch select:has(option:not([value="1"]):checked){background:#e2f4ec;border-color:#288765;color:#115641}
+@media(min-width:1340px) and (max-width:1580px){
+ .tools #eraseRadius,.tools #pullRadius{width:clamp(88px,50vw - 632px,143px)}
+ .tools .row:last-child{gap:5px}
+}
+@media(min-width:1340px) and (max-width:1420px),(max-width:790px){.depthStretch span{display:none}}
+#compareScan{display:inline-flex;align-items:center;gap:6px}
+#scanPair{position:relative;display:grid;flex:1 1 0;min-height:0;min-width:0;grid-template: minmax(0,1fr) / minmax(0,1fr) 20px}
+#scanPair>canvas{min-width:0;height:100%}
+#scanPair:not(.comparing)>:is(.scanTitle,#cleanScan,#scanCrosshair){display:none}
+#scanPair.comparing{grid-template:32px minmax(0,1fr) / repeat(2,minmax(0,1fr)) 20px;column-gap:5px;background:#c9d6d0}
+.scanTitle{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;padding:0 10px;background:white;border-bottom:1px solid #d5e0da;font-size:13px;font-weight:600;white-space:nowrap}
+.scanTitle span{font-weight:400;font-size:12px;color:#466457;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
+#compareCurve::before{content:"";display:inline-block;background:var(--pen);width:8px;height:8px;border-radius:50%;margin-right:5px}
+#scanPair.comparing .scanTitle+.scanTitle{grid-column:2/-1}
+#depthScroll{grid-area:1/-2;position:relative;min-height:0;touch-action:none;user-select:none;cursor:pointer;background:#f3f7f5;border-left:1px solid #d5e0da}
+#scanPair.comparing #depthScroll{grid-row:2}
+#depthScroll:focus-visible{outline-offset:-2px}
+#curveExtent{position:absolute;left:2px;width:3px;border-radius:3px;opacity:.8}
+#depthThumb{position:absolute;inset:0 2px auto 6px;min-height:0;border-radius:7px;background:#357e6d;box-shadow:inset 0 0 0 1px #123b3526;cursor:grab}
+#depthThumb::before{content:"";position:absolute;top:50%;left:2px;right:2px;height:1px;background:white;box-shadow:0 -3px white,0 3px white;opacity:.85}
+#depthScroll:hover #depthThumb,#depthScroll:focus-visible #depthThumb{background:#105e4e}
+#depthScroll:active,#depthScroll:active #depthThumb{cursor:grabbing}
+#depthScroll[aria-disabled=true] #depthThumb{background:#b4c6bf;cursor:default}
+#scrollInfo{display:flex;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums;color:#39594e}
+#scrollPercent{background:#e5f2ec;border-radius:5px;color:#0f5a48;padding:2px 6px}
+#scanCrosshair{position:absolute;grid-area:2/2;inset:0;pointer-events:none;overflow:hidden;color:#005562;mask-image:radial-gradient(circle at var(--cx) var(--cy),transparent 4px,#000 5px)}
+#scanCrosshair.onMarkup{grid-column:1}
+#scanCrosshair::before,#scanCrosshair::after{content:"";position:absolute;background:currentColor;box-shadow:0 0 0 1px #ffffffb3}
+#scanCrosshair::before{top:var(--cy);left:0;right:0;height:1px}
+#scanCrosshair::after{left:var(--cx);top:0;bottom:0;width:1px}
+#scanCrosshair i{position:absolute;left:var(--cx);top:var(--cy);width:13px;height:13px;margin:-6px;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 0 1px white}
+#cleanScan{cursor:grab}
+#cleanScan.panning{cursor:grabbing}
+@media(max-width:850px){.scanTitle span{display:none}.scanTitle{padding:0 5px;font-size:12px}}
+</style>
+<header><h1>Ручная оцифровка ГИС</h1><select id="well" aria-label="Скважина"></select><select id="sheet" aria-label="Лист"></select><a href="/export-center" target="_blank" rel="noopener" style="color:white;font-weight:600">Экспорт скважин ↗</a><a id="wellReview" href="/well-review" target="_blank" rel="noopener" style="color:#fff;font-weight:650">Проверка скважины ↗</a><a id="reviewLink" href="/review" target="_blank" rel="noopener" style="color:white">Проверка результатов ↗</a><a href="http://127.0.0.1:8767/" target="_blank" rel="noopener" style="color:white">pyLogDigitizer ↗</a><button id="removeSheet">Удалить планшет</button><button id="openTrash">Удалённые планшеты</button><span id="catalogStatus" role="status"></span></header>
+<dialog id="trashDialog"><h2>Удалённые планшеты</h2><label>Планшет <select id="trashSheet"></select></label><button id="restoreSheet">Восстановить</button><button id="closeTrash">Закрыть</button><small id="trashStatus" role="status"></small></dialog>
+<dialog id="sheetNotesDialog" aria-labelledby="sheetNotesTitle">
+<div class="row"><h2 id="sheetNotesTitle">Заметки к планшету</h2><button id="sheetNotesClose">Закрыть</button></div>
+<small id="sheetNotesName"></small>
+<form id="sheetNoteForm">
+<textarea rows="3" id="sheetNoteText" aria-label="Текст заметки" placeholder="Напишите заметку ко всему планшету" required autofocus></textarea>
+<div class="row"><button id="sheetNoteSubmit" disabled>Добавить заметку</button><button type="button" id="sheetNoteCancel" hidden>Отмена</button></div>
+</form>
+<small id="sheetNotesStatus" role="status"></small><div id="sheetNoteList"></div>
+</dialog>
+<dialog id="scaleDialog" aria-labelledby="scaleTitle">
+<h2 id="scaleTitle">Назначить кривую шкале</h2>
+<p id="scaleSummary"></p>
+<label>Кривая назначения<select id="scaleDestination"></select></label>
+<label>Шкала назначения<select id="destinationNumber"></select></label>
+<small id="scaleHint" role="status"></small>
+<div class="row"><button id="leaveSeparate">Оставить отдельно</button><button id="commitScale" disabled>Назначить шкале</button></div>
+</dialog>
+<main><aside><button type="button" id="approveSheet" aria-pressed="false" disabled>✓ Утвердить планшет</button>
+<button id="sheetNotesOpen" disabled>Заметки к планшету <span id="sheetNotesCount">0</span></button><h2>Активная кривая</h2><select id="curve" aria-label="Активная кривая"></select><button type="button" id="soloCurve" aria-pressed="false">Выключить все кривые, кроме активной</button>
+<div id="variantTools" hidden><small id="variantLabel"></small>
+<div class="row"><select id="variantPart" aria-label="Интервал варианта" style="flex:1;min-width:0;width:0"></select><button type="button" id="variantLocate">Перейти</button></div></div>
+<details id="curveLegend" open>
+<summary>Легенда кривых <span id="legendCount"></span></summary>
+<div id="legendList" role="group" aria-label="Цвет разметки и шкалы в видимом интервале"></div>
+<small id="legendHint"></small>
+</details>
+<button type="button" id="assignScale" title="Перенести самостоятельную кривую на шкалу другой кривой">Назначить шкале…</button><label>Шкала новых точек <select id="inputScale"></select></label><button type="button" id="addScale" aria-label="Добавить шкалу">Шкала</button><label><input id="projectScales" type="checkbox" checked> Другие шкалы пунктиром в шкале 1</label><small id="projectionInfo"></small><label><input id="curveVisible" type="checkbox" checked> <span id="curveVisibleText">Показывать выбранную кривую</span></label><div class=row><button id="add" aria-label="Добавить кривую">Кривая</button><button id="rename">Переименовать</button><button id="deleteCurve" type="button">Удалить кривую</button><input id="color" type=color aria-label="Цвет кривой"><button id="pickInk">Взять цвет со скана</button></div>
+<details><summary>Вид кривой</summary><label for="curveTransparency">Прозрачность кривой <output id="curveTransparencyValue" for="curveTransparency">0%</output></label><input id="curveTransparency" type="range" min="0" max="100" value="0" style="width:100%"><label>Диаметр точек <input id="pointDiameter" type="range" min="0" max="16" step="1" value="6"> <output id="pointDiameterValue"></output></label>
+<label>Толщина линии <input id="lineWidth" type="range" min="0.5" max="10" step="0.5" value="2"> <output id="lineWidthValue"></output></label>
+</details>
+<div class=row><button id="gap">Начать после разрыва</button></div><label><input id="show" type=checkbox checked> Показывать линии</label>
+<details><summary>Добавить точки другой кривой</summary><label>Скопировать точки из <select id="tailSource"></select></label><small>Все точки добавятся на тех же местах скана. Исходная кривая сохранится.</small><button type="button" id="appendTail">Добавить все точки</button><small id="tailStatus" role="status"></small></details>
+<h2>Подсказка модели</h2><select id="traceModel" aria-label="Модель трассировки"><option value="kgs">KGS · исходная</option><option value="rogii">KGS + ROGII · дообученная</option><option value="rogii_more">KGS + ROGII · больше данных</option><option value="rogii_ensemble">ROGII · ансамбль двух U-Net</option><option value="rogii_directional_calibrated">ROGII · сложные штрихи, калиброванная</option></select><select id="tracing" aria-label="Режим трассировки"><option value="standard">Обычная трассировка</option><option value="continuous">Усиленная связность · эксперимент</option></select><label><input id="traceColor" type="checkbox" checked> Учитывать цвет по первой точке</label><button id="region">Выделить область</button>
+<small>Обведите кривую прямоугольником. Щёлкните по нужному штриху внутри рамки, чтобы уточнить путь.</small>
+<div class="row"><button id="accept" disabled>Принять участок</button><button id="discard" disabled>Сбросить область</button></div><small id="regionStatus" aria-live="polite"></small>
+<details><summary>Обучить на выбранной кривой</summary>
+<label>Продолжить вниз на <input id="extendLength" type="number" min="20" max="10000" value="1000" step="1"> px скана</label>
+<button id="extendRun">Обучить и продолжить</button>
+<small>Модель учится на размеченных участках активной кривой. Проверьте пунктир перед добавлением.</small>
+<div class="row"><button id="extendLocate" type="button" hidden>Показать начало прогноза</button><button id="extendApply" disabled>Добавить к кривой</button><button id="extendCancel" disabled>Сбросить</button></div>
+<small id="extendStatus" role="status"></small></details>
+
+<button id="undoRectify" hidden>Вернуться к исходному скану</button><details><summary>Выравнивание и сетка</summary><select id="alignDirection" aria-label="Направление линии"><option value="horizontal">Горизонтальная линия</option><option value="vertical">Вертикальная линия</option></select><button id="rectify">Выбрать точки выравнивания</button><small>Отметьте одну линию сетки. Две точки задают поворот листа. Три и больше выпрямляют изгиб по участкам. Можно приблизить скан и перетащить маркеры. Выбранная линия станет горизонтальной или вертикальной.</small><div id="alignmentControls" hidden><small id="alignmentStatus" role="status" aria-live="polite"></small><ol id="alignmentPointList" aria-label="Точки выравнивания" style="max-height:160px;overflow:auto;padding-left:24px"></ol><div class="row"><button id="applyRectify" disabled>Применить выравнивание</button><button id="backRectify" disabled>Убрать последнюю точку</button><button id="resetRectify">Выбрать заново</button><button id="cancelRectify">Отмена</button></div><small>После применения создаётся отдельная выровненная копия с разметкой.</small></div><div class="row"><button id="grid" aria-pressed="false">Отобразить оцифрованную сетку</button><label for="gridOpacity">Прозрачность</label><input id="gridOpacity" type="range" min="0" max="100" value="50" aria-label="Прозрачность сетки"><output id="gridOpacityValue">50%</output></div><small id="gridInfo"></small>
+</details><details id="scales"><summary>Шкалы</summary>
+<button id="depth">Добавлять отметки глубины</button><button id="scale">Добавлять отметки значения</button><button id="finishAxis">Завершить выбор</button>
+<select id="kind" aria-label="Тип шкалы"><option value="linear">Линейная шкала X</option><option value="log">Логарифмическая шкала X</option></select><input id="unit" placeholder="Единица значения" aria-label="Единица значения">
+<small>Выберите шкалу, затем щёлкайте по подписанным делениям. Для расчёта нужны минимум две отметки.</small>
+<div id="axes"></div><label>Пересчитать в шкалу кривой <select id="conversionTarget"></select></label><button type="button" id="convertCurve">Создать пересчитанную кривую</button><small id="conversionStatus" role="status"></small></details>
+<details id="postprocess"><summary>Постобработка</summary><label>Радиус сглаживания, пикселей по глубине <input type="number" id="smoothRadius" min="1" max="200" value="8"></label>
+<label>Сохранение пиков <input id="peakKeep" type="range" min="0" max="100" step="5" value="85"> <output id="peakKeepValue" for="peakKeep">85%</output></label>
+<button id="smooth">Сгладить активную кривую</button><small>Сглаживание усредняет соседние точки в каждом участке. Отменить можно кнопкой «Отменить».</small>
+<label><input id="postSmooth" type="checkbox"> Сгладить перед интерполяцией</label>
+<label><input id="postInterp" type="checkbox" role="switch"> Предпросмотр интерполяции</label>
+<select id="postMethod" aria-label="Интерполяция активной кривой"><option value="linear">Линейная интерполяция</option><option value="pchip">Кубическая с сохранением формы (PCHIP)</option></select>
+<label>Где интерполировать <select id="postGap"></select></label>
+<label>Максимальный шаг по глубине <input id="postStep" type="number" min="0.001" step="any" value="1"></label>
+<select id="postUnit" aria-label="Единица шага"><option value="px">Пиксели</option><option value="m">Метры</option></select>
+<button id="processWhole" title="Заполнить все разрывы от первой до последней точки активной кривой">Сгладить и интерполировать весь интервал → новая кривая</button>
+<button id="applyInterp">Применить к активной кривой</button><small id="postInfo" role="status"></small></details>
+<details><summary>Экспорт</summary><label>Шаг LAS, м <input id="lasStep" type="number" value="0.1" min="0.001" step="any"></label><label><input type="checkbox" role="switch" id="useInterp" checked> Интерполяция</label><select id="interpMethod" aria-label="Метод интерполяции"><option value="linear">Линейная интерполяция</option><option value="pchip">Кубическая с сохранением формы (PCHIP)</option></select><div class="row"><button id="checkDepth">Проверить порядок глубин</button><button id="exportLAS">LAS выбранной кривой</button><button id="exportXLSX">XLSX выбранной кривой</button></div><button id="wellExport">Скачать выбранную скважину · LAS и XLSX по планшетам (ZIP)</button><button id="batchExport">Скачать все скважины · LAS и XLSX (ZIP)</button><span id="batchStatus" role="status"></span><button id="csv">CSV всех точек</button><button id="backup">Проект JSON</button></details><details><summary>Управление мышью</summary><small>В режиме «Точки» удерживайте ⌘ и потяните линию для локальной правки. Щелчок между двумя точками вставляет новую точку на этой глубине. В режиме «Правка» перетащите точку. Правый щелчок по точке удаляет её.</small><small>Колесо прокручивает лист. Ctrl / ⌘ + колесо меняет масштаб. Alt (⌥) + колесо растягивает планшет по глубине под курсором. Для возврата к исходным пропорциям выберите 1×. Пробел + перетаскивание сдвигает скан.</small></details><small id="info"></small><small id="error" role=alert></small></aside>
+<div class=stage><div class="tools" role="group" aria-label="Инструменты разметки"><div class=row><button id="mark" title="Удерживайте ⌘, чтобы подтянуть кривую">Точки</button><button id="memo" title="Выделить интервал или область и добавить пояснение">Пометка</button><button id="sweep" title="Отметьте оранжевым проблемные участки для ручной проверки">Направление · пометки</button><button id="move">Правка</button><button id="pull" title="Потяните участок активной кривой">Подтянуть</button><button id="fragment" title="Обведите точки рамкой и перетащите выделение">Перенести фрагмент</button><button id="extract" title="Отделить участок активной кривой в самостоятельную кривую">Отделить фрагмент</button><button id="erase" title="Стереть с разрывом линии. Можно удерживать ⌘ + Shift или нажать колесо мыши.">Ластик</button><button id="pan">Панорама</button></div><label title="Нажмите колесо или ведите с зажатым колесом по точкам активной кривой">Радиус ластика <input id="eraseRadius" type="range" min="1" max="48" value="12" aria-label="Радиус ластика в экранных пикселях"><output id="eraseSize" for="eraseRadius">12 px</output></label><div id="extractBar" hidden>
+<select id="extractShape" aria-label="Как выделить фрагмент"><option value="box">Рамка</option><option value="band">Интервал</option></select>
+<button id="extractApply" disabled>В отдельную кривую</button><button id="extractClear" disabled>Сбросить</button>
+<span id="extractHint" role="status"></span></div><span id="fragmentOptions" hidden><label><input id="lockDepth" type="checkbox" checked> Сохранять глубину</label>
+<label>Коэффициент X <input id="fragmentFactor" type="number" min="0" step="any" value="1" style="width:5em"></label>
+<label>Опора <select id="fragmentAnchor"><option value="left">Левый край</option><option value="center">Центр</option><option value="right">Правый край</option></select></label>
+<button id="extractFromBox" title="Отделить выделенные точки без сдвига" disabled>В отдельную кривую</button> <button id="scaleFragment" disabled>Изменить масштаб X</button> <button id="approveFragment" disabled>Применить фрагмент</button> <button id="cancelFragment" disabled>Сбросить</button></span><label id="pullOptions" hidden>Радиус подтяжки <input type="range" id="pullRadius" min="1" max="160" value="60" aria-label="Радиус подтяжки в экранных пикселях"><output id="pullSize">60 px</output></label><div id="memoBar" hidden>
+<select id="memoShape" aria-label="Форма пометки"><option value="band" selected>Интервал</option><option value="box">Область</option></select>
+<select id="memoList" aria-label="Текстовые пометки активной кривой"></select>
+<button id="memoGo">К пометке</button><button id="memoEdit">Изменить</button><button id="memoDelete">Удалить</button>
+<small id="memoHint"></small></div>
+<div id="sweepPanel" hidden>
+<strong id="sweepName"></strong>
+<label><input id="sweepSolo" type="checkbox" checked> Только выбранная</label>
+<select id="reviewList" aria-label="Оранжевые пометки"></select>
+<button id="reviewGo">К пометке</button>
+<button id="reviewRemove">Убрать пометку</button>
+<button id="reviewClear" title="Убрать все оранжевые пометки активной кривой">Убрать все пометки</button>
+<span id="sweepStatus" role="status"></span></div>
+<button id="undo">Отменить</button><div class=row><button id="minus" aria-label="Уменьшить масштаб">−</button><button id="plus" aria-label="Увеличить масштаб">+</button><button id="fit">По ширине</button>
+<label class="depthStretch" title="Растяжка по вертикали. Alt (⌥) + колесо меняет её у курсора. Выберите 1× для исходных пропорций.">↕<span>По глубине</span>
+<select id="stretch" aria-label="Растяжка по вертикали">
+<option value="1">1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="3">3×</option>
+<option value="4">4×</option><option value="6">6×</option><option value="8">8×</option><option value="12">12×</option>
+</select></label>
+<button type="button" id="compareScan" aria-pressed="false" aria-controls="scanPair" title="Разметка слева, исходный скан справа. Повторное нажатие вернёт один вид."><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="M8 2v12M4 5l1 2-2 2 2 2"/></svg>Сравнить</button></div></div><dialog id="memoDialog" aria-labelledby="memoTitle"><form id="memoForm">
+<h3 id="memoTitle">Пометка</h3><div id="memoDepth"></div>
+<input id="memoText" type="text" aria-label="Пояснение" placeholder="Введите пояснение или выберите ниже" required autofocus autocomplete="off">
+<div class="row"><button type="button" data-phrase>Пустой интервал</button><button type="button" data-phrase>Пересечение с кривой</button></div>
+<div class="row" style="justify-content:flex-end;margin-top:18px"><button type="button" id="memoCancel">Отмена</button><button id="memoSubmit">Сохранить</button></div>
+</form></dialog><div id="depthIssues" hidden style="background:#fff3da;padding:6px 12px"><span id="issueLabel" role="status"></span>
+<button id="prevIssue" aria-label="Предыдущий проблемный участок">←</button>
+<button id="nextIssue" aria-label="Следующий проблемный участок">→</button>
+<button id="closeIssues">Закрыть</button></div><div id="alignmentHUD" hidden><strong id="alignmentStep"></strong><span id="alignmentHint"></span></div>
+<div id="scanPair">
+<div class="scanTitle">Разметка<span id="compareCurve"></span></div>
+<div class="scanTitle" title="Перетащите для перемещения обоих видов. Ctrl или ⌘ с колесом меняет масштаб.">Исходный скан<span>Без разметки</span></div>
+<canvas id="paper" aria-label="Редактирование разметки"></canvas>
+<canvas id="cleanScan" aria-label="Исходный скан без разметки"></canvas>
+<div id="scanCrosshair" aria-hidden="true" hidden><i></i></div>
+<div id="depthScroll" role="scrollbar" tabindex="0" aria-label="Прокрутка планшета по глубине" aria-orientation="vertical" aria-controls="scanPair" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Перетащите ползунок или нажмите на дорожку. Цветная полоса показывает протяжённость активной кривой.">
+<div id="curveExtent"></div><div id="depthThumb"></div></div>
+</div><footer><span id="scrollInfo"><strong id="scrollPercent"></strong><span id="scrollDepth"></span></span><span id="pos"></span><strong id="cursorX"></strong><span id="curveValue" aria-live="polite"></span><span id="save"></span></footer></div></main>
+<script src="/curve-interpolation.js?v=local-scale-3"></script><script>
+'use strict';
+const $=id=>document.getElementById(id),cv=$('paper'),ctx=cv.getContext('2d');let cat=[],s,d,rev=0,z=1,ox=0,oy=0,mode='mark',space=false,drag=null,axis=null,history=[],cache=new Map(),queue=Promise.resolve(),failed=false,dirty=false,changing=false,seq=0;
+// Only the view is stretched. Calibration and all edits stay in scan pixels.
+const stretchControl=$('stretch');
+let stretchY=1;
+function zy(){return z*stretchY}
+function pointerPoint(e){return [ox+e.offsetX/z,oy+e.offsetY/zy()]}
+function viewDistance(p,q){return Math.hypot(p[0]-q[0],(p[1]-q[1])*stretchY)}
+const current=()=>d.curves[d.active], fresh=name=>({name,color:['#0079ff','#dc3580','#00845c','#932ce0'][Math.floor(Math.random()*4)],parts:[],x:null,kind:'linear',unit:''});
+// Orange strokes are review metadata, never input to tracing or exports.
+// Coordinates stay in the original scan, independent of viewport and curve samples.
+let memoId='', memoDraft=null;
+const memos=()=>current()?.textNotes?.filter(n=>n.sheet===s.id)||[];
+const chosenMemo=()=>memos().find(n=>n.id===memoId);
+function refreshMemos(){
+ const list=memos();
+ if(!chosenMemo())memoId=list.at(-1)?.id||'';
+ opts($('memoList'),list.length?list.map(n=>[n.id,noteRange(n)+' · '+n.text]):[['','Нет пометок']]);
+ $('memoList').value=memoId;
+ $('memoList').title=chosenMemo()?.text||'';
+ for(const key of ['memoList','memoGo','memoEdit','memoDelete'])$(key).disabled=!list.length;
+ $('memoHint').textContent=current().name+' · '+($('memoShape').value==='band'?'Проведите от начала интервала до конца':'Обведите участок рамкой');
+}
+$('memoShape').onchange=refreshMemos;
+function memoRect({a,b,shape}){
+ const x=Math.max(0,Math.min(s.w-1,b[0])),y=Math.max(0,Math.min(s.h-1,b[1]));
+ return [[shape==='band'?0:Math.min(a[0],x),Math.min(a[1],y)],
+         [shape==='band'?s.w-1:Math.max(a[0],x),Math.max(a[1],y)]]
+}
+function finishMemo(e){
+ const selection=drag;drag=null;paint();
+ if(selection.curve!==current())return;
+ selection.b=xy(e);
+ const points=memoRect(selection),[[x,y],[r,b]]=points;
+ if((b-y)*zy()<3||(r-x)*z<3){
+  const [u,v]=selection.a;
+  const hit=memos().reverse().find(({points:[[l,t],[right,bottom]]})=>u>=l&&u<=right&&v>=t&&v<=bottom);
+  if(hit){memoId=hit.id;refreshMemos();openMemo(hit)}
+  return
+ }
+ openMemo({points,shape:selection.shape,sheet:s.id})
+}
+function openMemo(n){
+ memoDraft=n;
+ $('memoTitle').textContent=n.id?'Изменить пометку':'Новая пометка';
+ $('memoDepth').textContent=current().name+' · '+noteRange(n);
+ $('memoText').value=n.text||'';
+ $('memoDialog').showModal();$('memoText').focus();paint()
+}
+$('memoDialog').onclose=()=>{memoDraft=null;paint()};
+$('memoCancel').onclick=()=>$('memoDialog').close();
+for(const button of $('memoForm').querySelectorAll('[data-phrase]'))button.onclick=()=>{
+ const field=$('memoText'),phrase=button.textContent;
+ field.value=[field.value.trim(),phrase].filter(Boolean).join('. ');
+ field.focus();field.setSelectionRange(field.value.length,field.value.length)
+};
+$('memoForm').onsubmit=e=>{
+ e.preventDefault();
+ const text=$('memoText').value.trim();
+ if(!text||!memoDraft||changing||failed){$('memoText').focus();return}
+ snapshot();
+ if(memoDraft.id)memoDraft.text=text;
+ else{
+  memoId=crypto.randomUUID();
+  (current().textNotes??=[]).push({...memoDraft,id:memoId,text})
+ }
+ $('memoDialog').close();changed()
+};
+$('memoEdit').onclick=()=>openMemo(chosenMemo());
+$('memoDelete').onclick=()=>{
+ if(!chosenMemo()||failed||changing)return;
+ snapshot();current().textNotes=current().textNotes.filter(n=>n.id!==memoId);
+ if(!current().textNotes.length)delete current().textNotes;
+ changed()
+};
+$('memoList').onchange=()=>{memoId=$('memoList').value;$('memoGo').click()};
+$('memoGo').onclick=()=>{
+ const n=chosenMemo();if(!n)return;
+ const [[x,y],[r,b]]=n.points;
+ z=Math.min(z,cv.clientHeight/stretchY*.8/(b-y),n.shape==='band'?Infinity:cv.clientWidth*.9/(r-x));
+ if(n.shape!=='band')ox=(x+r-cv.clientWidth/z)/2;
+ oy=(y+b-cv.clientHeight/zy())/2;
+ refreshMemos();paint()
+};
+function drawMemos(){
+ ctx.save();ctx.font='bold 13px system-ui';ctx.textBaseline='middle';
+ function box({points:[[x,y],[r,b]],text},active){
+  const l=(x-ox)*z,t=(y-oy)*zy(),w=(r-x)*z,h=(b-y)*zy();
+  if(l+w<0||t+h<0||l>cv.clientWidth||t>cv.clientHeight)return;
+  ctx.fillStyle=active?'#7536e41a':'#7536e40c';ctx.fillRect(l,t,w,h);
+  ctx.strokeStyle=active?'#6526bd':'#9461d6';ctx.lineWidth=active?2:1.5;
+  ctx.strokeRect(l,t,w,h);
+  if(!text)return;
+  const max=Math.min(360,cv.clientWidth-16);
+  let label=text.slice(0,55);
+  while(label.length&&ctx.measureText(label+'…').width>max-14)label=label.slice(0,-1);
+  if(label!==text)label+='…';
+  const width=ctx.measureText(label).width+14,left=Math.max(2,Math.min(l,cv.clientWidth-width-2));
+  const top=t>=25?t-24:Math.min(cv.clientHeight-24,t+h+2);
+  ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(left,top,width,23);
+  ctx.fillStyle='white';ctx.fillText(label,left+7,top+11)
+ }
+ // The overlay is passive. Only the memo tool handles clicks on notes.
+ for(const c of d.curves)if(c!==current() && visibleOnScan(c)){
+  for(const n of c.textNotes||[])if(n.sheet===s.id)box({...n,text:c.name+' · '+n.text},false)
+ }
+ for(const n of memos())if(n.id!==memoId)box(n,false);
+ const selected=chosenMemo();if(selected)box(selected,mode==='memo');
+ if(drag?.memo)box({points:memoRect(drag)},true);
+ else if(memoDraft&&!memoDraft.id)box(memoDraft,true);
+ ctx.restore()
+}
+
+let reviewId='',reviewOverlay=null;
+function annotations(){return current()?.reviewStrokes||[]}
+function clearSweep(){if(drag?.sweep)drag=null;paint()}
+function noteRange(stroke){
+ let min=Infinity,max=-Infinity;
+ for(const [,y] of stroke.points){min=Math.min(min,y);max=Math.max(max,y)}
+ const depth=d.y?.length>1;
+ const fmt=y=>depth?Number(val(d.y,y)).toFixed(2).replace('.',','):String(y);
+ return fmt(min)+(min!==max?'–'+fmt(max):'')+(depth?' м':' px')
+}
+function refreshNotes(){
+ const notes=annotations();
+ if(!notes.some(a=>a.id===reviewId))reviewId=notes.at(-1)?.id||'';
+ opts($('reviewList'),notes.length?notes.map((a,i)=>[a.id,'№ '+(i+1)+' · '+noteRange(a)]):[['','Нет пометок']]);
+ $('reviewList').value=reviewId;
+ for(const k of ['reviewList','reviewGo','reviewRemove','reviewClear'])$(k).disabled=!notes.length;
+ const total=d.curves.reduce((n,c)=>n+(c.reviewStrokes?.length||0),0);
+ $('sweepStatus').textContent=total?'На кривой '+notes.length+' · на листе '+total+'. Без автодорисовки.':'Штрих можно вести и за краем скана. Сохранится только оранжевая пометка.'
+}
+function addSweep(e){
+ if(e.pointerId!==drag.pointer)return;
+ const [x,y]=xy(e),p=drag.sweep.at(-1);
+ if(x!==p[0]||y!==p[1])drag.sweep.push([x,y]);
+ paint()
+}
+function saveNote(points){
+ if(points.length<2||failed||changing)return;
+ snapshot();reviewId=crypto.randomUUID();
+ (current().reviewStrokes??=[]).push({id:reviewId,sheet:s.id,points,created:new Date().toISOString()});
+ changed()
+}
+function drawSweep(){
+ ctx.save();if(mode!=='sweep')ctx.globalAlpha=.65;ctx.lineJoin='round';ctx.lineCap='round';
+ function drawNote(points,focus){
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo']((x-ox)*z,(y-oy)*zy()));
+  ctx.strokeStyle='rgba(255,255,255,.82)';ctx.lineWidth=focus?7:5;ctx.stroke();
+  ctx.strokeStyle=focus?'#ff7100':'#ff9700';ctx.lineWidth=focus?4.5:3.5;ctx.stroke()
+ }
+ for(const c of d.curves)if(c===current()||visibleOnScan(c)){
+  for(const a of c.reviewStrokes||[])if(a.sheet===s.id)drawNote(a.points,a.id===reviewId)
+ }
+ // A review opened from the queue is a passive overlay, outside project history and exports.
+ if(reviewOverlay?.sheet===s.id && reviewOverlay.curve===current()){
+  for(const path of reviewOverlay.paths)drawNote(path,true);
+ }
+ if(drag?.sweep)drawNote(drag.sweep,true);
+ ctx.restore()
+}
+function locateNote(){
+ reviewId=$('reviewList').value;
+ const a=annotations().find(p=>p.id===reviewId);if(!a)return;
+ let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+ for(const [x,y] of a.points){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
+ z=Math.max(.02,Math.min(z,cv.clientWidth/(r-l+36),cv.clientHeight/stretchY/(b-t+36)));
+ ox=(l+r-cv.clientWidth/z)/2;oy=(t+b-cv.clientHeight/zy())/2;paint()
+}
+$('reviewList').onchange=locateNote;$('reviewGo').onclick=locateNote;
+$('reviewRemove').onclick=()=>{
+ const notes=annotations(),i=notes.findIndex(a=>a.id===reviewId);
+ if(i<0||failed||changing)return;
+ snapshot();notes.splice(i,1);if(!notes.length)delete current().reviewStrokes;
+ reviewId=notes[Math.min(i,notes.length-1)]?.id||'';changed()
+};
+$('reviewClear').onclick=()=>{
+ const curve=current(),count=annotations().length;
+ if(!count||failed||changing)return;
+ if(!confirm('Убрать все оранжевые пометки активной кривой «'+curve.name+'»? Количество — '+count+'. Сама кривая сохранится.'))return;
+ snapshot();
+ delete curve.reviewStrokes;
+ reviewId='';
+ changed()
+};
+// Initial visibility belongs to the view, independently of the active tool.
+let soloChoice=['direction','solo'].some(k=>new URLSearchParams(location.search).get(k)==='1');
+function soloEnabled(){return soloChoice}
+// Visibility follows the linked scales. Editing still targets current() only.
+function inActiveCurve(c){
+ const active=current();
+ return c===active || !!active.scaleGroup && c.scaleGroup===active.scaleGroup
+}
+function visibleOnScan(c){
+ if(soloEnabled())return inActiveCurve(c);
+ if(!c.hidden)return true;
+ // Older projects can have a mix of hidden and visible scales.
+ return !!c.scaleGroup && inActiveCurve(c) && d.curves.some(peer=>inActiveCurve(peer)&&!peer.hidden)
+}
+function syncSolo(){
+ const on=soloEnabled();
+ $('sweepSolo').checked=on;
+ $('soloCurve').setAttribute('aria-pressed',String(on));
+ $('soloCurve').textContent=on?'Вернуть видимость остальных кривых':'Выключить все кривые, кроме активной';
+ $('curveVisible').disabled=on;
+ if(d){
+  $('curveVisible').checked=visibleOnScan(current());
+  const linked=d.curves.some(c=>c!==current() && inActiveCurve(c));
+  $('curveVisibleText').textContent=linked?'Показывать все шкалы кривой':'Показывать выбранную кривую'
+ }
+}
+function setSolo(on){
+ soloChoice=on;
+ if(on)$('show').checked=true;
+ syncSolo();paint()
+}
+$('soloCurve').onclick=()=>setSolo(!soloEnabled());
+$('sweepSolo').onchange=()=>setSolo($('sweepSolo').checked);
+
+function msg(v){$('info').textContent=v}function err(v){$('error').textContent=v}
+function opts(sel,items){sel.replaceChildren(...items.map(([k,v])=>new Option(v,k)))}
+function renderSheets(well,selected){
+ const groups=new Map(),select=$('sheet');
+ for(const item of cat.filter(c=>c.well===well)){
+   const base=item.group_name||item.name;
+   const range=base.match(/(\d+(?:[.,]\d+)?)\s*[-–—−]\s*(\d+(?:[.,]\d+)?)/);
+   const method=(range?base.replace(range[0],''):base).trim().replace(/\s+/g,' ')||'Без названия исследования';
+   const key=method.toLocaleUpperCase('ru');
+   if(!groups.has(key))groups.set(key,{method,entries:[]});
+   groups.get(key).entries.push({item,start:range?Number(range[1].replace(',','.')):Infinity,end:range?Number(range[2].replace(',','.')):Infinity});
+ }
+ const nodes=[];
+ for(const {method,entries} of [...groups.values()].sort((a,b)=>a.method.localeCompare(b.method,'ru',{numeric:true}))){
+   const group=document.createElement('optgroup');
+   group.label=method;
+   entries.sort((a,b)=>a.start-b.start||a.end-b.end||(a.item.group_id||a.item.id).localeCompare(b.item.group_id||b.item.id)||Number(!!a.item.source_id)-Number(!!b.item.source_id)||a.item.name.localeCompare(b.item.name,'ru',{numeric:true})||a.item.id.localeCompare(b.item.id));
+   const items=entries.map(entry=>entry.item);
+   const names=new Set();
+   for(const item of items){
+     const duplicate=names.has(item.name);
+     names.add(item.name);
+     const label=item.name+(duplicate?' · '+item.id.slice(-6):'')+' · кривых: '+(item.marked_curves??0);
+     group.append(new Option(label,item.id))
+   }
+   nodes.push(group)
+ }
+ select.replaceChildren(...nodes);
+ if(selected)select.value=selected
+}
+function addDerivedSheet(item){
+ item.group_id=s.group_id||s.id;item.group_name=s.group_name||s.name;
+ item.marked_curves=s.marked_curves;cat.push(item);renderSheets(item.well,item.id)
+}
+// Editable alternatives live outside drawing.curves on disk. Batch LAS and the
+// well review only consume original channels. Never carry pixels to a rotated sheet.
+function openVariantLayers(drawing,sheetId){
+ const layers=drawing.variantCurves;
+ if(!Array.isArray(layers)||!layers.length)return drawing;
+ if(layers.some(c=>c.variantSheet!==sheetId))return drawing;
+ const result={...drawing,curves:drawing.curves.concat(layers)};
+ if(layers[drawing.activeVariant])result.active=drawing.curves.length+drawing.activeVariant;
+ delete result.variantCurves;
+ delete result.activeVariant;
+ return result;
+}
+function saveVariantLayers(drawing){
+ if(!drawing.curves.some(c=>c.variantSheet))return drawing;
+ const curves=drawing.curves.filter(c=>!c.variantSheet);
+ const variantCurves=drawing.curves.filter(c=>c.variantSheet);
+ const active=drawing.curves[drawing.active];
+ const out={...drawing,curves,variantCurves,active:Math.max(0,curves.indexOf(active))};
+ if(active?.variantSheet)out.activeVariant=variantCurves.indexOf(active);
+ return out;
+}
+function showVariantParts(c){
+ const box=$('variantTools'),select=$('variantPart');
+ box.hidden=!c.variantSheet;
+ if(box.hidden)return;
+ const depth=y=>d.y?.length>=2?Number(val(d.y,y)).toFixed(2).replace('.',','):Math.round(y);
+ const last=select.ownerCurve===c?select.value:'';
+ const list=c.parts.flatMap((p,i)=>p.length?[[String(i),depth(p[0][1])+'–'+depth(p.at(-1)[1])+(d.y?.length>=2?' м':' px')]]:[]);
+ opts(select,list);
+ select.ownerCurve=c;
+ if(list.some(([i])=>i===last))select.value=last;
+ $('variantLocate').disabled=!list.length;
+ $('variantLabel').textContent='Вариант · участков '+list.length+' · вне общей выгрузки';
+}
+function locateVariantPart(){
+ const c=current(),sel=$('variantPart'),p=c.parts[Number(sel.value)];
+ if(!c.variantSheet||!p?.length||changing||drag||axis)return;
+ const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ z=Math.min(3,cv.clientWidth/(x1-x0+160),cv.clientHeight/stretchY/(y1-y0+140));
+ ox=(x0+x1-cv.clientWidth/z)/2;oy=(y0+y1-cv.clientHeight/zy())/2;
+ $('show').checked=true;paint()
+}
+$('variantLocate').onclick=$('variantPart').onchange=locateVariantPart;
+
+function updateMarkedCount(){
+ const count=d.curves.filter(c=>!c.variantSheet&&c.parts.some(part=>part.length)).length;
+ if(s.marked_curves!==count){s.marked_curves=count;renderSheets(s.well,s.id)}
+}
+function snapshot(){history.push(JSON.stringify(d));if(history.length>40)history.shift()}
+// Only a saved revision of this sheet can be approved. A derived scan has its own status.
+let queuedRevision=0;
+function updateSheetApproval(){
+ const button=$('approveSheet'),stamp=d?.sheetApproval;
+ const approved=!!stamp&&stamp.sheet===s.id&&stamp.revision===rev&&!failed&&!dirty;
+ button.disabled=failed||dirty||!s;
+ button.setAttribute('aria-pressed',String(approved));
+ button.textContent=failed?'Не сохранено':dirty?'Сохранение…':approved?'✓ Утверждён':'✓ Утвердить планшет';
+ button.title=approved?'Утверждено '+new Date(stamp.at).toLocaleString('ru-RU')+'. Нажмите, чтобы снять утверждение.':
+   'Утвердить весь планшет. При изменении разметки или шкал утверждение снимается.'
+}
+$('approveSheet').onclick=()=>{
+ if(!s||changing||drag||failed||dirty)return;
+ if(d.sheetApproval)delete d.sheetApproval;
+ else d.sheetApproval={sheet:s.id,at:new Date().toISOString()};
+ queueProjectSave()
+};
+function changed(keepPreview=false,displayOnly=false){
+ if(!displayOnly)delete d.sheetApproval;
+ clearPostPreview();if(extension && !(keepPreview===true && extension.parts))resetExtension();queueProjectSave();refresh()}
+function queueProjectSave(){
+ queuedRevision=dirty?queuedRevision+1:rev+1;
+ if(d.sheetApproval)d.sheetApproval.revision=queuedRevision;
+ dirty=true;updateSheetApproval();const key=s.id,body=JSON.stringify(saveVariantLayers(d)),n=++seq;$('save').textContent='Сохранение…';
+ queue=queue.then(async()=>{if(failed)return;try{let r=await fetch('/project/'+key,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"revision":'+rev+',"drawing":'+body+'}'});if(!r.ok)throw Error(r.status===409?'Конфликт вкладок':'Ошибка записи '+r.status);rev=(await r.json()).revision;if(n===seq){dirty=false;updateSheetApproval();$('save').textContent='Сохранено на диске'}}catch(e){failed=true;updateSheetApproval();err(e.message+'. Скачайте проект JSON перед закрытием.');$('save').textContent='Не сохранено'}})}
+let commandHeld=false,shiftHeld=false;
+function activeTool(){
+ if(mode==='memo'||mode==='extract')return mode;
+ if(commandHeld && shiftHeld)return 'erase';
+ return mode==='mark' && !axis && commandHeld ? 'pull' : mode
+}
+function renderTools(){syncSolo();
+ $('memoBar').hidden=mode!=='memo';
+ $('extractBar').hidden=mode!=='extract';
+ if(mode==='extract')syncExtraction();
+ if(mode==='memo')refreshMemos();
+ $('sweepPanel').hidden=mode!=='sweep';
+ $('eraseRadius').parentElement.hidden=fixedToolbar(mode);
+ if(mode==='sweep'){
+  $('sweepName').textContent=current().name;
+  refreshNotes()
+ }
+ const active=activeTool();cv.classList.toggle('eraser',active==='erase'||!!drag?.erase);$('fragmentOptions').hidden=mode!=='fragment';
+ // Keep the canvas stationary when Command is pressed or released.
+ $('pullOptions').hidden=mode!=='mark' && mode!=='pull';
+ for(const id of ['mark','memo','sweep','move','pull','fragment','extract','erase','pan','region','rectify','pickInk']){
+   $(id).setAttribute('aria-pressed',id===active)
+ }
+}
+function setToolModifiers(command,shift){
+ if(commandHeld===command && shiftHeld===shift)return;
+ commandHeld=command;shiftHeld=shift;renderTools()
+}
+function refresh(){updateSheetNoteCount();if(postPreview && postPreview.curve!==current())clearPostPreview();updateMarkedCount();updateDrawingBounds();if(issueReview)refreshIssues();if(extension && extension.curve!==current())resetExtension();if(proposal && proposal.curve!==current())clearRegion();$('undoRectify').hidden=!s.source_id;opts($('curve'),d.curves.map((c,i)=>[i,c.name]));$('curve').value=d.active;let c=current();showVariantParts(c);$('curveTransparency').value=c.transparency??0;updateCurveTransparency();$('color').value=c.color;
+ for(const [id,fallback] of [['pointDiameter',6],['lineWidth',2]]){
+   $(id).value=c[id]??fallback;$(id+'Value').value=$(id).value+' px'
+ }
+ $('unit').value=c.unit;opts($('inputScale'),groupScales().map(n=>[n,'Шкала '+n]));$('inputScale').value=scaleNumber();$('kind').value=c[kindKey()]||'linear';
+ renderConversionTargets();renderGapOptions();renderTools();renderAxes();paint()}
+function renderConversionTargets(){
+ const select=$('conversionTarget'),previous=select.value,source=current();
+ $('assignScale').disabled=!canAssignScale(source);
+ $('assignScale').title=$('assignScale').disabled?'Сначала отделите фрагмент или выберите самостоятельную кривую с точками.':'Перенести точки на шкалу другой кривой';
+ const tail=$('tailSource'),lastTail=tail.value;
+ const choices=d.curves.flatMap((c,i)=>c===source?[]:[[String(i),c.name]]);
+ opts(tail,choices);if(choices.some(([id])=>id===lastTail))tail.value=lastTail;
+ $('appendTail').disabled=!choices.length;$('tailStatus').textContent='';
+ opts(select,choices);
+ if(choices.some(([id])=>id===previous))select.value=previous;
+ $('convertCurve').disabled=!choices.length;
+ $('conversionStatus').textContent=choices.length?'':'Для выбора целевой шкалы добавьте вторую кривую.';
+}
+$('convertCurve').onclick=()=>{
+ const source=current(),target=d.curves[Number($('conversionTarget').value)];
+ const status=$('conversionStatus');
+ try{
+  if(!target||target===source||!source.parts.some(p=>p.length))throw Error('Выберите исходную кривую с точками и другую кривую с целевой шкалой.');
+  if(source.unit?.trim()&&target.unit?.trim()&&source.unit.trim()!==target.unit.trim())
+   throw Error('Для пересчёта нужны одинаковые единицы измерения.');
+  const [marks,log]=pointAxis(target,target.inputScale||1),pixelAt=projectionAxis(marks,log,true);
+  if(!pixelAt)throw Error('Проверьте отметки целевой шкалы.');
+  const scales=new Map();
+  const parts=source.parts.map(part=>part.map(([x,y,tag])=>{
+   if(!scales.has(tag)){
+    const [axis,isLog]=pointAxis(source,tag);
+    const read=projectionAxis(axis,isLog,false);
+    if(!read)throw Error('Проверьте отметки исходной шкалы.');
+    scales.set(tag,read);
+   }
+   const value=scales.get(tag)(x-scaleZeroPx(source,y))*scaleGain(source,y,tag)*(tag?1:rangeFactor(source,y));
+   const row=depthRow(target,depthRow(source,y),true);
+   const px=pixelAt(value/scaleGain(target,row,target.inputScale))+scaleZeroPx(target,row);
+   if(!Number.isFinite(px))throw Error('Значение на строке '+y+' px выходит за область определения целевой шкалы.');
+   return [px,row,1];
+  }));
+  const base=source.name+' → '+target.name;
+  let name=base,n=1;while(d.curves.some(c=>c.name===name))name=base+' ('+(++n)+')';
+  const result={...fresh(name),parts,x:structuredClone(marks),kind:log?'log':'linear',unit:target.unit||source.unit||''};
+  if(target.depthTies)result.depthTies=structuredClone(target.depthTies);
+  if(target.scaleZeroPx)result.scaleZeroPx=structuredClone(target.scaleZeroPx);
+  if(target.scaleGain&&!(target.inputScale>1))result.scaleGain=structuredClone(target.scaleGain);
+  selectMode('mark');snapshot();d.curves.push(result);d.active=d.curves.length-1;changed();
+  status.textContent='Создана кривая «'+name+'».';
+ }catch(e){status.textContent=e.message}
+};
+$('appendTail').onclick=()=>{
+ const target=current(),source=d.curves[Number($('tailSource').value)],status=$('tailStatus');
+ try{
+  if(!source||source===target)throw Error('Выберите другую кривую на этом планшете.');
+  if(extension||proposal||fragment||drag)throw Error('Сначала завершите текущую правку.');
+  const tag=target.inputScale||1;
+  const copied=source.parts.filter(part=>part.length).map(part=>part.map(([x,y])=>[x,y,tag]));
+  if(!copied.length)throw Error('В выбранной кривой нет точек.');
+  const count=copied.reduce((sum,part)=>sum+part.length,0);
+  snapshot();target.parts=target.parts.concat(copied);changed();
+  status.textContent='К «'+target.name+'» добавлено точек: '+count+'. Доступна отмена.';
+ }catch(e){status.textContent=e.message}
+};
+function scaleNumber(){return Number(scaleSuffix(current().inputScale))||1}
+function axisKey(){return 'x'+scaleSuffix(scaleNumber())}
+function kindKey(){return 'kind'+scaleSuffix(scaleNumber())}
+function inputPoint(p){return [...p.slice(0,2),scaleNumber()]}
+function scaleBranch(root,number){
+ const existing=d.curves.find(c=>c.scaleGroup===root.scaleGroup&&(c.inputScale||1)===number);
+ if(existing)return existing;
+ const base=root.groupName||root.name;
+ const name=number===1?base:base+' · шкала '+number;
+ const branch={...fresh(name),unit:root.unit,inputScale:number,scaleGroup:root.scaleGroup,groupName:base};
+ if(root.variantSheet)branch.variantSheet=root.variantSheet;
+ const suffix=scaleSuffix(number);
+ branch['x'+suffix]=structuredClone(root['x'+suffix]||[]);
+ branch['kind'+suffix]=root['kind'+suffix]||'linear';
+ branch.color=['#0079ff','#d23a67','#00865d'].find(color=>!d.curves.some(c=>c.scaleGroup===root.scaleGroup&&c.color===color))||branch.color;
+ d.curves.push(branch);
+ return branch;
+}
+function separatePreviouslyMarkedScales(){
+ const active=current();
+ for(const root of d.curves.slice()){
+  if(root.scaleGroup){
+   // Earlier cached clients wrote scales 4+ using the primary axis and tag.
+   const n=root.inputScale,key='x'+n;
+   if(n>=4&&!(key in root)&&('x' in root)){
+    root[key]=structuredClone(root.x||[]);
+    root['kind'+n]=root.kind||'linear';
+    for(const part of root.parts)for(const p of part)if(!p[2]||p[2]===1)p[2]=n;
+   }
+   continue;
+  }
+  const selected=root.inputScale||1;
+  const used=new Set();
+  for(const part of root.parts)for(const p of part)used.add(p[2]||1);
+  if(selected===1&&![...used].some(n=>n!==1))continue;
+  root.scaleGroup=crypto.randomUUID();root.groupName=root.name;root.inputScale=1;
+  const original=root.parts;
+  for(const n of new Set([1,selected,...used])){
+   const branch=scaleBranch(root,n);
+   branch.parts=original.map(part=>part.filter(p=>(p[2]||1)===n)).filter(part=>part.length);
+   if(n===selected&&original.at(-1)?.length===0)branch.parts.push([]);
+   if(root===active&&n===selected)d.active=d.curves.indexOf(branch);
+  }
+ }
+}
+function groupScales(owner=current()){
+ const group=owner.scaleGroup,numbers=new Set([1,2,3]);
+ for(const key of Object.keys(owner))if(/^x[1-9][0-9]*$/.test(key)&&Array.isArray(owner[key]))numbers.add(Number(key.slice(1)));
+ if(group)for(const c of d.curves)if(c.scaleGroup===group)numbers.add(c.inputScale||1);
+ return [...numbers].sort((a,b)=>a-b);
+}
+function selectScale(number){
+ const root=current();
+ if(number===scaleNumber())return;
+ snapshot();root.scaleGroup??=crypto.randomUUID();root.groupName??=root.name;
+ const branch=scaleBranch(root,number);
+ d.active=d.curves.indexOf(branch);fragment=null;axis=null;changed();updateCursorReadout();
+ msg('Активная кривая: '+branch.name);
+}
+$('inputScale').onchange=()=>selectScale(Number($('inputScale').value));
+$('addScale').onclick=()=>{
+ selectScale(groupScales().at(-1)+1);
+ $('scales').open=true;
+ msg('Добавлена шкала '+scaleNumber()+'. Задайте минимум две отметки значения.');
+};
+function renderAxes(){
+ const container=$('axes');container.replaceChildren();
+ for(const [label,key,points] of [['Глубина, м','depth',d.y],['Значение · шкала '+scaleNumber(),'scale',current()[axisKey()]]]){
+   const title=document.createElement('small');title.textContent=label;container.append(title);
+   if(!points?.length){const empty=document.createElement('small');empty.textContent='Отметок нет';container.append(empty);continue}
+   points.forEach(([pixel,value],i)=>{
+     const row=document.createElement('div'),del=document.createElement('button');
+     row.textContent=pixel+' px → '+value+' ';del.textContent='Удалить';
+     del.onclick=()=>{snapshot();const a=key==='depth'?d.y:current()[axisKey()];a.splice(i,1);changed()};
+     row.append(del);container.append(row)
+   })
+ }
+}
+function fixedToolbar(m){return m==='memo'||m==='sweep'||m==='extract'}
+function selectMode(m,keepView=false){
+ if(m==='memo'&&mode!=='memo')$('memoShape').value='band';
+ // Calibration and annotation controls must not displace the canvas.
+ const tools=$('memo').closest('.tools');
+ const keepHeight=keepView||fixedToolbar(m);
+ if(keepHeight&&!tools.classList.contains('keepHeight')){
+   const height=tools.getBoundingClientRect().height+$('alignmentHUD').getBoundingClientRect().height;
+   const topRow=tools.firstElementChild.getBoundingClientRect();
+   tools.classList.toggle('roomForTwoRows',tools.getBoundingClientRect().top+height-topRow.bottom>70);
+   tools.style.setProperty('--annotation-height',height+'px')
+ }else if(!keepHeight)tools.style.removeProperty('--annotation-height');
+ tools.classList.toggle('keepHeight',keepHeight);
+ if(m==='extract')extractMessage='';if(mode==='sweep'||m==='sweep')clearSweep();if(fixedToolbar(m)){resetExtension();clearPostPreview()}fragment=null;clearRegion();drag=null;rectificationPoints=[];alignmentHover=null;mode=m;updateAlignmentUI();cv.classList.toggle('eraser',m==='erase');axis=null;msg(m==='fragment'?'Обведите нужные точки рамкой, затем потяните внутри неё.':m==='erase'?'Сотрите точки или пересеките линию между ними. На этом месте останется разрыв.':'');refresh()}
+for(let m of ['mark','memo','sweep','move','pull','fragment','extract','erase','pan','region'])$(m).onclick=()=>selectMode(m);
+let rectificationPoints=[],alignmentHover=null;
+function alignmentFit(){
+ if(rectificationPoints.length<2)return null;
+ const n=rectificationPoints.length,center=rectificationPoints.reduce((a,p)=>[a[0]+p[0]/n,a[1]+p[1]/n],[0,0]);
+ let xx=0,yy=0,xy=0;
+ for(const [x,y] of rectificationPoints){const dx=x-center[0],dy=y-center[1];xx+=dx*dx;yy+=dy*dy;xy+=dx*dy}
+ if(n>=3){
+   const axis=$('alignDirection').value==='vertical'?1:0;
+   const ends=[...rectificationPoints].sort((a,b)=>a[axis]-b[axis]);
+   const duplicate=ends.some((p,i)=>i && p[axis]===ends[i-1][axis]);
+   return {center,ends,local:true,duplicate,span:ends.at(-1)[axis]-ends[0][axis],angle:0}
+ }
+ const theta=.5*Math.atan2(2*xy,xx-yy),v=[Math.cos(theta),Math.sin(theta)];
+ const projections=rectificationPoints.map(p=>(p[0]-center[0])*v[0]+(p[1]-center[1])*v[1]);
+ const ends=[Math.min(...projections),Math.max(...projections)].map(t=>[center[0]+t*v[0],center[1]+t*v[1]]);
+ const angle=((theta*180/Math.PI-($('alignDirection').value==='horizontal'?0:90)+90)%180+180)%180-90;
+ return {center,ends,angle,span:Math.hypot(Math.max(...rectificationPoints.map(p=>p[0]))-Math.min(...rectificationPoints.map(p=>p[0])),Math.max(...rectificationPoints.map(p=>p[1]))-Math.min(...rectificationPoints.map(p=>p[1])))}
+}
+function alignmentAngle(){return alignmentFit()?.angle??null}
+function updateAlignmentUI(){
+ const active=mode==='rectify',n=rectificationPoints.length,fit=alignmentFit();
+ $('alignmentControls').hidden=$('alignmentHUD').hidden=!active;
+ $('backRectify').disabled=n===0;
+ $('applyRectify').disabled=!fit||fit.duplicate||fit.span<20||Math.abs(fit.angle)>20;
+ if(!active)return;
+ const step=n===0?'Выравнивание · выберите первую точку':n===1?'✓ Точка 1 установлена · добавьте ещё точки':'✓ Установлено точек: '+n+' · можно добавить ещё или применить';
+ const hint=n===0?'Щёлкайте вдоль одной линии сетки. Каждая точка получит свой номер.':n===1?'Добавьте удалённую точку на той же линии. Колесо прокручивает, Ctrl / ⌘ + колесо приближает.':fit.duplicate?'Разнесите отметки вдоль выбранной линии.':fit.span<20?'Точки слишком близко: разнесите их минимум на 20 пикселей исходного скана.':Math.abs(fit.angle)>20?'Наклон больше 20°. Проверьте направление линии и выбранные точки.':fit.local?'Сплошная линия показывает изгиб. После применения все отметки окажутся на пунктире.':'Сплошная линия рассчитана по всем точкам. Перетаскивайте маркеры; правый щелчок удаляет точку. Enter — применить, Esc — отменить.';
+ $('alignmentStep').textContent=step;$('alignmentHint').textContent=hint;
+ $('alignmentStatus').textContent='Точек: '+n+' (минимум 2, максимум 128)'+(fit?.local?' · выпрямление по участкам':fit?' · отклонение '+fit.angle.toFixed(2)+'°':'');
+ const list=$('alignmentPointList');list.replaceChildren();
+ rectificationPoints.forEach((q,i)=>{
+   const row=document.createElement('li'),button=document.createElement('button');
+   row.textContent='X '+q[0]+', Y '+q[1]+' px ';button.textContent='Удалить';button.setAttribute('aria-label','Удалить точку '+(i+1));
+   button.onclick=()=>{rectificationPoints.splice(i,1);updateAlignmentUI();paint()};row.append(button);list.append(row)
+ });
+}
+function removeAlignmentPoint(){rectificationPoints.pop();alignmentHover=null;updateAlignmentUI();paint()}
+$('rectify').onclick=()=>{selectMode('rectify');err('')};
+$('backRectify').onclick=removeAlignmentPoint;
+$('resetRectify').onclick=()=>{rectificationPoints=[];alignmentHover=null;updateAlignmentUI();paint()};
+$('cancelRectify').onclick=()=>selectMode('mark');
+$('alignDirection').onchange=()=>{updateAlignmentUI();paint()};
+$('applyRectify').onclick=()=>{if(mode==='rectify'&&!$('applyRectify').disabled)rectifyScan()};
+function drawAlignment(){
+ if(mode!=='rectify')return;
+ const points=rectificationPoints.map(([x,y])=>[(x-ox)*z,(y-oy)*zy()]);
+ ctx.save();ctx.globalAlpha=1;
+ if(points.length){
+   const fit=alignmentFit(),screen=p=>[(p[0]-ox)*z,(p[1]-oy)*zy()];
+   const a=fit?screen(fit.center):points[0],b=points.length===1&&alignmentHover?screen(alignmentHover):null;
+   ctx.setLineDash([8,6]);ctx.strokeStyle='#00689d';ctx.lineWidth=2;ctx.beginPath();
+   if($('alignDirection').value==='horizontal'){ctx.moveTo(0,a[1]);ctx.lineTo(cv.clientWidth,a[1])}else{ctx.moveTo(a[0],0);ctx.lineTo(a[0],cv.clientHeight)}ctx.stroke();
+   if(fit||b){const ends=fit?fit.ends.map(screen):[a,b];ctx.setLineDash(fit?[]:[6,5]);ctx.beginPath();ctx.moveTo(...ends[0]);for(const end of ends.slice(1))ctx.lineTo(...end);ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#bd5900';ctx.stroke()}
+ }
+ ctx.setLineDash([]);
+ points.forEach(([x,y],i)=>{
+   ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fillStyle='#ffbf47';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#703700';ctx.lineWidth=2;ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x-15,y);ctx.lineTo(x+15,y);ctx.moveTo(x,y-15);ctx.lineTo(x,y+15);ctx.stroke();
+   const bx=Math.max(15,Math.min(cv.clientWidth-15,x+22)),by=Math.max(15,Math.min(cv.clientHeight-15,y-22));
+   ctx.beginPath();ctx.arc(bx,by,13,0,Math.PI*2);ctx.fillStyle='#703700';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),bx,by)
+ });ctx.restore()
+}
+function rememberSheet(id){
+ const url=new URL(location.href);
+ if(url.searchParams.get('sheet')!==id){
+  for(const key of ['curve','scales','y','yEnd','projectScales'])url.searchParams.delete(key);
+  url.searchParams.set('sheet',id);window.history.replaceState(null,'',url);
+ }
+ try{localStorage.setItem('wells-editor.lastSheet',id)}catch{}
+}
+function lastSheet(){try{return localStorage.getItem('wells-editor.lastSheet')}catch{return null}}
+async function load(id){clearSweep();resetExtension();clearRegion();rectificationPoints=[];alignmentHover=null;if(mode==='rectify')mode='mark';updateAlignmentUI();changing=true;document.body.inert=true;try{await queue;if(failed){if(s){$("well").value=s.well;renderSheets(s.well,s.id);$("sheet").value=s.id}return}let sheet=cat.find(a=>a.id===id);let r=await fetch('/project/'+id);if(!r.ok)throw Error('Ошибка загрузки');let v=await r.json();s=sheet;reviewOverlay=null;$('wellReview').href='/well-review?'+new URLSearchParams({well:s.well});$('reviewLink').href='/review?sheet='+encodeURIComponent(id);rev=v.revision;d=openVariantLayers(v.drawing||{active:0,curves:[fresh('Кривая 1')],y:null},id);if(d.sheetApproval?.sheet!==id||d.sheetApproval?.revision!==rev)delete d.sheetApproval;
+ updateSheetApproval();separatePreviouslyMarkedScales();history=[];cache.clear();axis=null;drag=null;ox=oy=0;z=cv.clientWidth/s.w;$('save').textContent=v.revision?'Сохранено на диске':'Чистый лист';msg('');refresh();rememberSheet(id)}catch(e){err(e.message)}finally{changing=false;document.body.inert=false}}
+function sheets(){renderSheets($('well').value);return load($('sheet').value)}
+$('undoRectify').onclick=async()=>{
+ if(!s?.source_id)return;
+ const original=cat.find(item=>item.id===s.source_id);
+ if(!original){err('Исходный планшет недоступен. Проверьте список «Удалённые планшеты».');return}
+ await load(original.id);
+ if(s.id===original.id){
+   $('well').value=original.well;
+   renderSheets(original.well,original.id);
+   $('sheet').value=original.id
+ }
+};
+$('well').onchange=sheets;$('sheet').onchange=()=>load($('sheet').value);$('curve').onchange=()=>{if(mode==='extract')clearExtraction();d.active=+$('curve').value;axis=null;refresh()};
+$('add').onclick=()=>{let n=prompt('Название кривой');if(n?.trim()){snapshot();d.curves.push(fresh(n.trim()));d.active=d.curves.length-1;changed()}};
+$('deleteCurve').onclick=()=>{
+ if(!d||changing||drag)return;
+ const name=current().name;
+ if(!confirm('Удалить кривую «'+name+'» со всеми точками и шкалами с этого планшета?'))return;
+ selectMode('mark');closeIssues();
+ snapshot();
+ d.curves.splice(d.active,1);
+ if(!d.curves.some(c=>!c.variantSheet))d.curves.unshift(fresh('Кривая 1'));
+ d.active=Math.min(d.active,d.curves.length-1);
+ changed();updateCursorReadout();msg('Кривая «'+name+'» удалена. Для восстановления нажмите «Отменить».');
+};
+$('rename').onclick=()=>{let n=prompt('Название',current().name);if(n?.trim()){snapshot();current().name=n.trim();changed()}};
+for(let [id,key] of [['unit','unit'],['kind','kind']])$(id).onchange=()=>{if(key==='kind'&&$(id).value==='log'&&current()[axisKey()]?.some(p=>p[1]<=0)){err('Для логарифмической шкалы все отметки должны быть положительными.');refresh();return}snapshot();current()[key==='kind'?kindKey():key]=$(id).value;changed()};
+function saveStyle(key,value){
+ if(current()[key]===value)return;
+ snapshot();current()[key]=value;changed(true,true)
+}
+$('color').onchange=()=>saveStyle('color',$('color').value);
+for(const id of ['pointDiameter','lineWidth']){
+ $(id).oninput=()=>{$(id+'Value').value=$(id).value+' px';paint()};
+ $(id).onchange=()=>saveStyle(id,$(id).valueAsNumber)
+}
+let inkPickerMode='mark';
+$('pickInk').onclick=()=>{
+ if(mode==='pickInk'){selectMode(inkPickerMode);return}
+ inkPickerMode=mode;selectMode('pickInk');msg('Щёлкните по исходному штриху, чтобы взять его цвет.')
+};
+async function pickScanColor([x,y]){
+ const sheet=s,curve=current(),tile=new Image();
+ tile.src='/tile/'+sheet.id+'/0/'+Math.floor(x/512)+'/'+Math.floor(y/512);
+ try{
+   await tile.decode();
+   if(s!==sheet || current()!==curve || mode!=='pickInk')return;
+   const sample=document.createElement('canvas');sample.width=sample.height=1;
+   const brush=sample.getContext('2d');brush.drawImage(tile,x%512,y%512,1,1,0,0,1,1);
+   const rgb=brush.getImageData(0,0,1,1).data.slice(0,3);
+   const hex='#'+Array.from(rgb,v=>v.toString(16).padStart(2,'0')).join('');
+   saveStyle('color',hex);selectMode(inkPickerMode);msg('Цвет штриха сохранён: '+hex)
+ }catch{err('Не удалось прочитать цвет скана. Попробуйте ещё раз.')}
+}
+$('gap').onclick=()=>{
+ if(!d||changing||drag)return;
+ if(extension&&!extension.parts){msg('Дождитесь прогноза или отмените обучение.');return}
+ const target=editTarget();
+ if(mode!=='mark'||axis)selectMode('mark');
+ if(target.parts.at(-1)?.length){
+  rememberEdit();target.parts.push([]);finishEdit();
+ }
+ msg('Режим «Точки». Следующий щелчок начнёт отдельный участок.');
+};
+$('undo').onclick=()=>{if(drag?.sweep){clearSweep();return}if(mode==='extract'&&fragment){clearExtraction();return}if(mode==='fragment'&&fragment){if(!drag&&fragment.steps.length)setFragmentPose(fragment.steps.pop());return}if(extension?.parts){if(extension.undo.length){extension.parts=extension.undo.pop();finishEdit()}return}if(mode==='rectify'){removeAlignmentPoint();return}if(proposal){if(proposal.step>0)goToPinStep(proposal.step-1);return}if(history.length){d=JSON.parse(history.pop());changed();}};
+$('show').onchange=()=>{if(mode==='extract')clearExtraction();paint()};
+function updateCurveTransparency(){
+ $('curveTransparencyValue').value=$('curveTransparency').value+'%';
+ paint()
+}
+$('curveTransparency').oninput=updateCurveTransparency;
+$('curveTransparency').onchange=()=>{
+ const value=$('curveTransparency').valueAsNumber;
+ if(value!==(current().transparency??0)){snapshot();current().transparency=value;changed(false,true)}
+};
+$('curveVisible').onchange=()=>{
+ snapshot();
+ for(const c of d.curves)if(inActiveCurve(c))c.hidden=!$('curveVisible').checked;
+ changed(false,true)
+};
+let drawingBounds=[0,0,0,0],activeSpan=null;
+function updateDrawingBounds(){
+ const bounds=[0,0,s.w,s.h];
+ let first=Infinity,last=-Infinity;
+ for(const curve of d.curves){
+   const active=inActiveCurve(curve);
+   for(const part of curve.parts)for(const [x,y] of part){
+     bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.min(bounds[1],y);
+     bounds[2]=Math.max(bounds[2],x+1);bounds[3]=Math.max(bounds[3],y+1);
+     if(active){first=Math.min(first,y);last=Math.max(last,y+1)}
+   }
+ }
+ drawingBounds=bounds;
+ activeSpan=last>first?[first,last]:null;
+ const extent=$('curveExtent'),length=bounds[3]-bounds[1];
+ extent.hidden=!activeSpan;
+ if(activeSpan){
+   extent.style.top=(first-bounds[1])/length*100+'%';
+   extent.style.height=(last-first)/length*100+'%';
+   extent.style.background=current().color
+ }
+}
+function editsDrawingPlane(){
+ return !axis && ['mark','move','pull','erase','fragment','pan','sweep'].includes(mode)
+}
+function clamp(){
+ // Calibration clicks stay inside the scan, but its margins may remain visible.
+ if(axis||fixedToolbar(mode)||editsDrawingPlane())return;
+ const [l,t,r,b]=drawingBounds;
+ ox=Math.max(l,Math.min(ox,r-cv.clientWidth/z));oy=Math.max(t,Math.min(oy,b-cv.clientHeight/zy()))
+}
+// Both canvases use oy in scan pixels. Only navigation changes it here.
+const depthScroll=$('depthScroll'),depthThumb=$('depthThumb');
+let depthGrab=null;
+function scrollMetrics(){
+ const [,top,,bottom]=drawingBounds,span=bottom-top,page=cv.clientHeight/zy();
+ const travel=Math.max(0,span-page),rail=depthScroll.clientHeight;
+ const size=Math.min(rail,Math.max(28,rail*page/span));
+ const progress=travel?Math.max(0,Math.min(1,(oy-top)/travel)):0;
+ return {top,bottom,page,travel,size,run:rail-size,progress}
+}
+function updateDepthScroll(){
+ const {top,bottom,page,travel,size,run,progress}=scrollMetrics();
+ depthThumb.style.height=size+'px';
+ depthThumb.style.transform='translateY('+progress*run+'px)';
+ depthScroll.setAttribute('aria-disabled',String(!travel));
+ depthScroll.setAttribute('aria-valuenow',String(Math.round(progress*100)));
+ const [first,last]=activeSpan||[top,bottom];
+ const onCurve=activeSpan&&last-first>page;
+ const fraction=onCurve?Math.max(0,Math.min(1,(oy-first)/(last-first-page))):progress;
+ const label=(onCurve?'Кривая ':'Планшет ')+Math.round(fraction*100)+' %';
+ const a=Math.max(oy,top),b=Math.min(oy+page,bottom);
+ let interval='За пределами планшета';
+ if(b>a){
+   interval=Math.round(a)+'–'+Math.round(b)+' px';
+   if(d.y?.length>=2){
+     const rows=d.y.map(mark=>mark[0]);
+     const lo=Math.max(a,Math.min(...rows)),hi=Math.min(b,Math.max(...rows));
+     if(hi>lo){
+       const from=val(d.y,lo),to=val(d.y,hi);
+       const fmt=v=>v.toFixed(1).replace('.',',');
+       if(Number.isFinite(from)&&Number.isFinite(to))interval=fmt(from)+'–'+fmt(to)+' м'
+     }
+   }
+ }
+ if($('scrollPercent').textContent!==label)$('scrollPercent').textContent=label;
+ if($('scrollDepth').textContent!==interval)$('scrollDepth').textContent=interval;
+ depthScroll.setAttribute('aria-valuetext',Math.round(progress*100)+' % планшета, '+interval)
+}
+function moveDepthThumb(e){
+ if(!depthGrab||depthGrab.id!==e.pointerId)return;
+ const {top,travel,run}=scrollMetrics();
+ if(!run)return;
+ const offset=e.clientY-depthScroll.getBoundingClientRect().top-depthGrab.offset;
+ oy=top+travel*Math.max(0,Math.min(1,offset/run));paint()
+}
+depthScroll.onpointerdown=e=>{
+ if(!s||changing||drag||scanPan||depthGrab||e.button!==0)return;
+ const {travel,size}=scrollMetrics();
+ if(!travel)return;
+ e.preventDefault();depthScroll.focus({preventScroll:true});
+ const offset=e.clientY-depthThumb.getBoundingClientRect().top;
+ depthGrab={id:e.pointerId,offset:offset>=0&&offset<=size?offset:size/2};
+ depthScroll.setPointerCapture(e.pointerId);
+ moveDepthThumb(e)
+};
+depthScroll.onpointermove=moveDepthThumb;
+depthScroll.onpointerup=depthScroll.onpointercancel=depthScroll.onlostpointercapture=e=>{
+ if(depthGrab?.id===e.pointerId)depthGrab=null
+};
+depthScroll.onkeydown=e=>{
+ if(!s||changing||drag||scanPan||depthGrab)return;
+ const {top,travel,page}=scrollMetrics();
+ const next={Home:top,End:top+travel,ArrowUp:oy-40/zy(),ArrowDown:oy+40/zy(),PageUp:oy-page*.9,PageDown:oy+page*.9}[e.key];
+ if(!Number.isFinite(next))return;
+ e.preventDefault();e.stopPropagation();
+ oy=Math.max(top,Math.min(top+travel,next));paint()
+};
+depthScroll.onwheel=e=>{
+ if(!s||changing||depthGrab)return;
+ e.preventDefault();
+ if(e.ctrlKey||e.metaKey)zoom(Math.exp(-e.deltaY*.008));
+ else{oy+=e.deltaY*(e.deltaMode===1?16:1)/zy();paint()}
+};
+function scrollFragment(now){
+ const selecting=mode==='extract'&&drag?.fragment==='select';
+ if((!selecting&&!['move','resize'].includes(drag?.fragment))||!drag.cursor)return;
+ const [x,y]=drag.cursor;
+ const edge=(v,size)=>v<24?-Math.min(1,(24-v)/24):Math.max(0,Math.min(1,(v-size+24)/24));
+ const dx=selecting&&$('extractShape').value==='band'?0:edge(x,cv.clientWidth);
+ const dy=!selecting&&(drag.fragment==='resize'||$('lockDepth').checked)?0:edge(y,cv.clientHeight);
+ const dt=Math.min(40,now-(drag.time??now));drag.time=now;
+ if(dx||dy){
+   ox+=dx*dt*.48/z;oy+=dy*dt*.48/zy();
+   drag.b=[Math.round(ox+x/z),Math.round(oy+y/zy())];paint()
+ }
+}
+let frame=false;function paint(){if(!frame){frame=true;requestAnimationFrame(draw)}}
+function drawTracePoints(points,radius){
+ if(radius<=0)return;
+ const width=cv.clientWidth,height=cv.clientHeight;
+ ctx.beginPath();
+ for(const [x,y] of points){
+   const px=(x-ox)*z,py=(y-oy)*zy();
+   if(px < -radius || py < -radius || px > width+radius || py > height+radius)continue;
+   ctx.moveTo(px+radius,py);ctx.arc(px,py,radius,0,Math.PI*2)
+ }
+ ctx.fill()
+}
+// Work in log(value) for logarithmic axes so the inverse also extrapolates correctly.
+function projectionAxis(marks,log,inverse){
+ if(!marks||marks.length<2)return null;
+ const pairs=marks.map(([p,v])=>[p,log?Math.log(v):v]).sort((a,b)=>a[0]-b[0]);
+ const direction=Math.sign(pairs[1][1]-pairs[0][1]);
+ if(!direction||pairs.some(([p,v],i)=>!Number.isFinite(p)||!Number.isFinite(v)||(i&&(p===pairs[i-1][0]||Math.sign(v-pairs[i-1][1])!==direction))))return null;
+ if(inverse){for(const pair of pairs)pair.reverse();if(direction<0)pairs.reverse()}
+ return input=>{
+  const x=inverse&&log?Math.log(input):input;
+  let lo=0,hi=pairs.length-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(x<pairs[mid][0])hi=mid;else lo=mid}
+  const [a,b]=pairs[lo],[c,e]=pairs[hi],v=b+(x-a)*(e-b)/(c-a);
+  return log&&!inverse?Math.exp(v):v;
+ };
+}
+$('projectScales').onchange=paint;
+// The swatch describes the overlay, even if a curve is named for the ink on paper.
+const legend=$('curveLegend'),legendList=$('legendList');
+legend.ontoggle=paint;
+legendList.onpointerover=legendList.onpointerout=paint;
+legendList.onclick=e=>{
+ const row=e.target.closest('button');
+ if(!row||changing||drag||Number(row.value)===d.active)return;
+ $('curve').value=row.value;
+ $('curve').dispatchEvent(new Event('change'));
+};
+function legendScales(el,c,style){
+ const {tags,side,alpha}=style;
+ el.textContent=alpha===0?'Прозрачная · ':'';
+ if(!tags.size){el.append(c.parts.some(p=>p.length)?'Вне интервала':'Нет точек');return}
+ for(const tag of tags){
+  const [marks,log]=pointAxis(c,tag);
+  const label=document.createElement('span');
+  if(marks?.length>=2){
+   const ends=marks.slice().sort((a,b)=>a[0]-b[0]);
+   const format=v=>Number(v).toLocaleString('ru-RU',{maximumSignificantDigits:9});
+   label.textContent=format(ends[0][1])+'–'+format(ends.at(-1)[1])+(log?' лог.':'')
+  }else label.textContent='Шкала '+tag+' без отметок';
+  if(tags.size>1){
+   label.dataset.scale=tag;
+   label.title='Шкала '+tag+' · Наведите для подсветки участка';
+  }
+  if(el.childElementCount)el.append(' ');
+  el.append(label)
+ }
+ if(c.unit)el.append(' '+c.unit);
+ if(side)el.append(' · '+side)
+}
+// Highlight only points of the hovered scale, with no interpolation across scale breaks.
+function emphasizeScale(curve,tag,alpha){
+ ctx.save();ctx.globalAlpha=alpha;ctx.lineWidth=Math.max(3,ctx.lineWidth+1.5);
+ ctx.lineCap='round';ctx.beginPath();
+ for(const original of postPreview?.curve===curve?postPreview.parts:curve.parts){
+  const part=drag?.pull?.part===original&&drag.preview?drag.preview:original;
+  let start=true;
+  for(const [x,y,t]of part){
+   if((t||1)!==tag){start=true;continue}
+   const px=(x-ox)*z,py=(y-oy)*zy();
+   if(start)ctx.moveTo(px,py);
+   ctx.lineTo(px,py);start=false
+  }
+ }
+ ctx.save();ctx.lineWidth+=2;ctx.strokeStyle='#ffffffbc';ctx.stroke();ctx.restore();
+ ctx.stroke();ctx.restore()
+}
+function legendSample(row,c,style){
+ const {width,radius,dash}=style;
+ const svg=row.querySelector('svg');
+ svg.style.color=c.color;
+ const [line,projection]=svg.querySelectorAll('path');
+ line.setAttribute('stroke-width',Math.max(2,width));
+ line.setAttribute('d',dash?'M4 8H38':'M4 14H38');
+ for(const dot of svg.querySelectorAll('circle')){
+  dot.setAttribute('cy',dash?8:14);
+  dot.setAttribute('r',radius?Math.max(2.4,Math.min(radius,6)):0);
+ }
+ projection.setAttribute('d',dash?'M4 21H38':'');
+ projection.setAttribute('stroke-width',Math.max(2,width));
+ projection.setAttribute('stroke-dasharray',dash?.join(' ')||'none');
+}
+function updateLegend(styles){
+ const count=styles?.size||0,shown=$('show').checked;
+ const badge=count+' из '+d.curves.length;
+ if($('legendCount').textContent!==badge)$('legendCount').textContent=badge;
+ if(!legend.open)return;
+ let index=0,projected=false,multiple=false;
+ // Keep the rows in selector order, regardless of the order in which lines were painted.
+ d.curves.forEach((c,i)=>{
+  const style=styles?.get(c);
+  if(!style)return;
+  let row=legendList.children[index++];
+  if(!row){
+   row=document.createElement('button');row.type='button';
+   row.innerHTML='<svg aria-hidden="true" width="42" height="28" fill="currentColor"><path stroke="currentColor"/><circle cx="11"/><circle cx="31"/><path stroke="currentColor"/></svg><span><span></span><small></small></span>';
+   legendList.append(row)
+  }
+  projected ||= !!style.dash;multiple ||= style.tags.size>1;
+  const key=JSON.stringify([i,c.name,c.color,c.unit,style.width,style.radius,style.dash,style.alpha===0,style.side,...[...style.tags].map(t=>[t,...pointAxis(c,t)])]);
+  if(row.legendKey!==key){
+   row.legendKey=key;row.value=i;
+   legendScales(row.querySelector('small'),c,style);
+   row.querySelector('span span').textContent=c.name;
+   row.title=c.name+' · '+c.color+'\nНаведите для подсветки, нажмите для выбора';
+   legendSample(row,c,style)
+  }
+  const active=String(i===d.active);
+  if(row.getAttribute('aria-current')!==active)row.setAttribute('aria-current',active)
+ });
+ while(legendList.childElementCount>index)legendList.lastElementChild.remove();
+ const hint=!shown?'Показ линий выключен':!count?'Все кривые скрыты':projected?'Пунктир — пересчёт в шкалу 1':multiple?'Наведите на шкалу, чтобы подсветить участок':'Наведите для подсветки, нажмите для выбора';
+ if($('legendHint').textContent!==hint)$('legendHint').textContent=hint
+}
+function drawScaleProjections(styles,focus){
+ let missing='';
+ if($('projectScales').checked)for(const curve of d.curves){
+  if(!visibleOnScan(curve)||!curve.scaleGroup||!(curve.inputScale>1))continue;
+  const root=d.curves.find(c=>c.scaleGroup===curve.scaleGroup&&(c.inputScale||1)===1);
+  const [marks,log]=pointAxis(curve,curve.inputScale);
+  const valueAt=projectionAxis(marks,log,false),pixelAt=projectionAxis(root?.x,root?.kind==='log',true);
+  if(!valueAt||!pixelAt){
+   if(curve===current())missing='Для пунктира нужны отметки шкалы 1 и шкалы '+curve.inputScale+'.';
+   continue;
+  }
+  ctx.save();ctx.strokeStyle=curve.color;ctx.globalAlpha=1-(curve===current()?$('curveTransparency').valueAsNumber:(curve.transparency??0))/100;
+  ctx.lineWidth=Math.max(1,curve===current()?$('lineWidth').valueAsNumber:(curve.lineWidth??1));
+  const dash=curve.inputScale===2?[7,5]:[2,4];
+  styles.get(curve).dash=dash;
+  if(focus&&curve!==focus)ctx.globalAlpha*=.2;
+  ctx.setLineDash(dash);ctx.beginPath();
+  for(const original of postPreview?.curve===curve?postPreview.parts:curve.parts){
+   const part=drag?.pull?.part===original&&drag.preview?drag.preview:original;
+   let start=true;
+   for(const [x,y] of part){
+    const row=depthRow(root,depthRow(curve,y),true);
+    const px=(pixelAt(valueAt(x-scaleZeroPx(curve,y))/scaleGain(root,row,1))+scaleZeroPx(root,row)-ox)*z,py=(row-oy)*zy();
+    if(!Number.isFinite(px)){start=true;continue}
+    if(start){ctx.moveTo(px,py);ctx.lineTo(px+1,py);ctx.moveTo(px,py)}else ctx.lineTo(px,py);
+    start=false;
+   }
+  }
+  ctx.stroke();ctx.restore();
+ }
+ $('projectionInfo').textContent=missing;
+}
+function drawScanCurves(focus,focusTag){
+ const styles=new Map(),bottom=oy+cv.clientHeight/zy();
+ const linked=d.curves.some(c=>c!==current() && inActiveCurve(c));
+ const visible=d.curves.filter(visibleOnScan);
+ // In a shared view draw the selected family over the other traces.
+ if(linked)visible.sort((a,b)=>Number(inActiveCurve(a))-Number(inActiveCurve(b)));
+ if(focus)visible.sort((a,b)=>Number(a===focus)-Number(b===focus));
+ for(const c of visible){
+  const active=c===current(),selected=inActiveCurve(c);
+  ctx.save();
+  ctx.globalAlpha=mode==='sweep'?(selected ? .42 : .16):1-(active?$('curveTransparency').valueAsNumber:(c.transparency??0))/100;
+  ctx.strokeStyle=ctx.fillStyle=c.color;
+  ctx.lineWidth=active?$('lineWidth').valueAsNumber:(c.lineWidth??1);
+  const radius=(active?$('pointDiameter').valueAsNumber:(c.pointDiameter??3.5))/2;
+  const tags=legend.open?new Set():null;
+  const isolate=c===focus&&focusTag,alpha=ctx.globalAlpha;
+  const width=ctx.lineWidth;
+  let minX=Infinity,maxX=-Infinity;
+  if(focus&&(c!==focus||isolate))ctx.globalAlpha*=.2;
+  if(c===focus&&!isolate)ctx.lineWidth=Math.max(2.5,ctx.lineWidth+1);
+  for(const original of (postPreview?.curve===c?postPreview.parts:c.parts)){
+   const p=drag?.pull?.part===original && drag.preview ? drag.preview : original;
+   ctx.beginPath();
+   p.forEach(([x,y,tag],i)=>{
+    // One trace may have several scale tags within the displayed depth interval.
+    const prev=i?p[i-1][1]:y;
+    if(tags&&((y>=oy&&y<=bottom)||(prev<oy&&y>bottom)||(prev>bottom&&y<oy))){
+     tags.add(tag||1);
+     minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+    }
+    ctx[i?'lineTo':'moveTo']((x-ox)*z,(y-oy)*zy())
+   });
+   if((c===focus&&!isolate)||(linked && selected && !soloEnabled() && mode!=='sweep')){
+    ctx.save();ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth+=1.5;ctx.stroke();ctx.restore()
+   }
+   ctx.stroke();drawTracePoints(p,radius)
+  }
+  if(isolate)emphasizeScale(c,focusTag,alpha);
+  const side=maxX<ox?'← слева':minX>ox+cv.clientWidth/z?'справа →':'';
+  styles.set(c,{width,radius,tags,alpha,side});
+  ctx.restore()
+ }
+ return styles
+}
+const scanPair=$('scanPair'),cleanScan=$('cleanScan'),cleanContext=cleanScan.getContext('2d');
+let comparing=false,scanPan=null;
+// Both panes have the same viewport. Keep the pointer guide separate from scan pixels.
+const scanCrosshair=$('scanCrosshair');
+function hideCrosshair(){scanCrosshair.hidden=true}
+function trackCrosshair(e){
+ if(!comparing||!s||changing||e.pointerType==='touch')return hideCrosshair();
+ const {offsetX:x,offsetY:y,currentTarget:source}=e;
+ if(x<0||y<0||x>=source.clientWidth||y>=source.clientHeight)return hideCrosshair();
+ scanCrosshair.classList.toggle('onMarkup',source===cleanScan);
+ scanCrosshair.style.setProperty('--cx',x+'px');
+ scanCrosshair.style.setProperty('--cy',y+'px');
+ scanCrosshair.hidden=false
+}
+for(const pane of [cv,cleanScan]){
+ pane.addEventListener('pointerenter',trackCrosshair);
+ pane.addEventListener('pointermove',trackCrosshair);
+ pane.addEventListener('pointerleave',hideCrosshair);
+ pane.addEventListener('pointercancel',hideCrosshair)
+}
+window.addEventListener('blur',hideCrosshair);
+window.addEventListener('resize',hideCrosshair);
+function setComparison(enabled){
+ if(comparing===enabled)return;
+ const width=cv.clientWidth;
+ const fitted=s && Math.abs(z*s.w-width)<1 && Math.abs(ox*z)<1;
+ hideCrosshair();
+ comparing=enabled;
+ scanPair.classList.toggle('comparing',enabled);
+ $('compareScan').setAttribute('aria-pressed',String(enabled));
+ if(s){
+   if(fitted)z=cv.clientWidth/s.w;
+   else ox+=(width-cv.clientWidth)/(2*z);
+ }
+ if(!enabled)cleanScan.width=0;
+ paint()
+}
+$('compareScan').onclick=()=>{
+ if(drag||scanPan)return;
+ setComparison(!comparing);
+ const url=new URL(location.href);
+ if(url.searchParams.has('compare')){
+   url.searchParams.set('compare',comparing?'1':'0');
+   window.history.replaceState(window.history.state,'',url)
+ }
+};
+function mirrorScan(){
+ // The tile pass is complete. Curves, annotations and editing handles are drawn later.
+ if(cleanScan.width!==cv.width)cleanScan.width=cv.width;
+ if(cleanScan.height!==cv.height)cleanScan.height=cv.height;
+ if(cv.width&&cv.height){
+   cleanContext.globalCompositeOperation='copy';
+   cleanContext.drawImage(cv,0,0)
+ }
+ const label=$('compareCurve'),curve=current();
+ if(label.textContent!==curve.name)label.textContent=curve.name;
+ if(label.style.getPropertyValue('--pen')!==curve.color)label.style.setProperty('--pen',curve.color)
+}
+function draw(now){frame=false;if(!s)return;scrollFragment(now);let w=cv.clientWidth,h=cv.clientHeight,k=devicePixelRatio;cv.width=w*k;cv.height=h*k;ctx.setTransform(k,0,0,k,0,0);clamp();updateDepthScroll();updateCursorReadout();
+ let l=Math.min(8,Math.max(0,Math.floor(Math.log2(1/zy())))),a=512*2**l;
+ for(let y=Math.max(0,Math.floor(oy/a));y*a<Math.min(s.h,oy+h/zy());y++)for(let x=Math.max(0,Math.floor(ox/a));x*a<Math.min(s.w,ox+w/z);x++){
+ let url='/tile/'+s.id+'/'+l+'/'+x+'/'+y,im=cache.get(url);if(!im){im=new Image();im.onload=paint;im.onerror=()=>err('Не загрузился фрагмент скана.');cache.set(url,im);im.src=url;if(cache.size>180)cache.delete(cache.keys().next().value)}if(im.complete&&im.naturalWidth)ctx.drawImage(im,(x*a-ox)*z,(y*a-oy)*zy(),Math.min(a,s.w-x*a)*z,Math.min(a,s.h-y*a)*zy())}
+ if(comparing)mirrorScan();
+ drawGrid();drawRegion();drawExtension();if(!$('show').checked){updateLegend();drawAlignment();drawSweep();drawMemos();return}
+ const hover=legend.open && legendList.querySelector('button:hover');
+ const candidate=hover&&d.curves[hover.value];
+ const focus=candidate&&visibleOnScan(candidate)?candidate:null;
+ const focusTag=focus&&Number(hover.querySelector('[data-scale]:hover')?.dataset.scale);
+ const styles=drawScanCurves(focus,focusTag);
+ if(mode!=='sweep')drawScaleProjections(styles,focus);
+ updateLegend(styles);drawIssue();drawFragment();drawAlignment();drawSweep();drawMemos()}
+let gridVisible=false;
+$('grid').onclick=()=>{
+ gridVisible=!gridVisible;
+ $('grid').setAttribute('aria-pressed',String(gridVisible));
+ $('grid').textContent=gridVisible?'Скрыть оцифрованную сетку':'Отобразить оцифрованную сетку';
+ paint()
+};
+$('gridOpacity').oninput=()=>{$('gridOpacityValue').textContent=$('gridOpacity').value+'%';paint()};
+function drawGrid(){
+ if(!gridVisible)return;
+ const xAxis=current()[axisKey()],yAxis=d.y;
+ const readyX=xAxis?.length>=2,readyY=yAxis?.length>=2;
+ $('gridInfo').textContent=readyX&&readyY?'':(!readyX&&!readyY?'Задайте минимум две отметки каждой шкалы.':readyX?'Задайте минимум две отметки глубины.':'Задайте минимум две отметки значения.');
+ ctx.save();ctx.globalAlpha=1-Number($('gridOpacity').value)/100;
+ ctx.strokeStyle='#005eaa';ctx.fillStyle='#005eaa';ctx.lineWidth=1;ctx.font='11px system-ui';
+ function lines(axis,start,end,limit,horizontal,log){
+   if(!axis||axis.length<2)return;
+   const inverse=axis.map(([pixel,value])=>[log?Math.log(value):value,pixel]).sort((a,b)=>a[0]-b[0]);
+   const from=val(axis,start,log),to=val(axis,end,log);
+   if(!Number.isFinite(from)||!Number.isFinite(to))return;
+   const lo=log?Math.log(from):from,hi=log?Math.log(to):to;
+   if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo===hi)return;
+   const raw=Math.abs(hi-lo)/Math.max(1,limit/90),power=Math.pow(10,Math.floor(Math.log10(raw)));
+   const factor=raw/power,step=(factor<=1?1:factor<=2?2:factor<=5?5:10)*power;
+   const min=Math.min(lo,hi),max=Math.max(lo,hi),count=Math.min(250,Math.ceil((max-min)/step)+1);
+   for(let i=0,base=Math.ceil(min/step)*step;i<count;i++){
+     const v=base+i*step;if(v>max+step*1e-8)break;
+     const pixel=val(inverse,v),screen=(pixel-start)*(horizontal?zy():z);
+     if(!Number.isFinite(screen)||screen<0||screen>limit)continue;
+     ctx.beginPath();
+     if(horizontal){ctx.moveTo(0,screen);ctx.lineTo(cv.clientWidth,screen)}
+     else{ctx.moveTo(screen,0);ctx.lineTo(screen,cv.clientHeight)}
+     ctx.stroke();
+     const label=Number((log?Math.exp(v):v).toPrecision(4)).toString();
+     if(horizontal)ctx.fillText(label,4,Math.max(12,screen-3));
+     else ctx.fillText(label,screen+3,12)
+   }
+ }
+ lines(yAxis,oy,Math.min(s.h,oy+cv.clientHeight/zy()),cv.clientHeight,true,false);
+ lines(xAxis,ox,Math.min(s.w,ox+cv.clientWidth/z),cv.clientWidth,false,current()[kindKey()]==='log');
+ ctx.restore()
+}
+function zoom(f,x=cv.clientWidth/2,y=cv.clientHeight/2){let a=ox+x/z,b=oy+y/zy();z=Math.max(.02,Math.min(12,z*f));ox=a-x/z;oy=b-y/zy();paint()}
+$('minus').onclick=()=>zoom(.7);$('plus').onclick=()=>zoom(1.4);$('fit').onclick=()=>{z=cv.clientWidth/s.w;ox=0;paint()};
+function setStretch(index,anchor=cv.clientHeight/2){
+ const option=stretchControl.options[index];
+ if(!option||drag||scanPan||depthGrab){stretchControl.value=String(stretchY);return}
+ const depth=oy+anchor/zy();
+ stretchControl.selectedIndex=index;
+ stretchY=Number(option.value);
+ oy=depth-anchor/zy();
+ const url=new URL(location.href);
+ if(stretchY===1)url.searchParams.delete('stretch');
+ else url.searchParams.set('stretch',option.value);
+ window.history.replaceState(window.history.state,'',url);
+ paint()
+}
+stretchControl.onchange=()=>setStretch(stretchControl.selectedIndex);
+let lastStretchWheel=-Infinity;
+cv.onwheel=cleanScan.onwheel=e=>{
+ e.preventDefault();
+ if(e.ctrlKey||e.metaKey)zoom(Math.exp(-e.deltaY*.008),e.offsetX,e.offsetY);
+ else if(e.altKey){
+   // Trackpads send a burst of small deltas for a single gesture.
+   if(!e.deltaY||(!e.deltaMode&&Math.abs(e.deltaY)<40&&e.timeStamp-lastStretchWheel<100))return;
+   lastStretchWheel=e.timeStamp;
+   setStretch(stretchControl.selectedIndex-Math.sign(e.deltaY),e.offsetY)
+ }else{oy+=e.deltaY*(e.deltaMode===1?16:1)/zy();ox+=e.deltaX/z;paint()}
+};
+// This canvas only navigates. It never dispatches events to any editing tool.
+cleanScan.onpointerdown=e=>{
+ if(!s||changing||drag||scanPan||depthGrab||e.button>1)return;
+ e.preventDefault();
+ scanPan={id:e.pointerId,x:e.clientX,y:e.clientY,ox,oy};
+ cleanScan.setPointerCapture(e.pointerId);
+ cleanScan.classList.add('panning')
+};
+cleanScan.onpointermove=e=>{
+ if(!s||drag)return;
+ if(scanPan){
+   if(scanPan.id!==e.pointerId)return;
+   ox=scanPan.ox+(scanPan.x-e.clientX)/z;
+   oy=scanPan.oy+(scanPan.y-e.clientY)/zy();
+   paint()
+ }
+ cursorScreen=[e.offsetX,e.offsetY];updateCursorReadout()
+};
+cleanScan.onpointerup=cleanScan.onpointercancel=cleanScan.onlostpointercapture=e=>{
+ if(scanPan?.id!==e.pointerId)return;
+ scanPan=null;cleanScan.classList.remove('panning')
+};
+cleanScan.onpointerleave=()=>{cursorScreen=null;$('cursorX').textContent=''};
+cleanScan.oncontextmenu=e=>e.preventDefault();
+function xy(e){return pointerPoint(e).map(Math.round)}
+function updateEraseRadius(){
+ const r=$('eraseRadius').valueAsNumber, center=r+2, size=center*2;
+ $('eraseSize').value=r+' px';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'"><circle cx="'+center+'" cy="'+center+'" r="'+r+'" fill="none" stroke="white" stroke-width="3"/><circle cx="'+center+'" cy="'+center+'" r="'+r+'" fill="none" stroke="#243b35"/></svg>';
+ cv.style.setProperty('--erase-cursor','url("data:image/svg+xml,'+encodeURIComponent(svg)+'") '+center+' '+center+', crosshair')
+}
+$('eraseRadius').oninput=updateEraseRadius;
+updateEraseRadius();
+function beginErase(e){
+ e.preventDefault();
+ if(!extension?.parts && (!visibleOnScan(current()) || !$('show').checked || $('curveTransparency').valueAsNumber===100))return;
+ if(proposal)clearRegion();
+ const q=pointerPoint(e);
+ drag={erase:true,previous:q,edited:false,pointer:e.pointerId,radius:$('eraseRadius').valueAsNumber/z};
+ cv.setPointerCapture(e.pointerId);cv.classList.add('eraser');eraseTo(q)
+}
+function endErase(){
+ const edited=drag.edited;drag=null;cv.classList.toggle('eraser',activeTool()==='erase');
+ if(edited)finishEdit()
+}
+cv.onauxclick=e=>{if(e.button===1)e.preventDefault()};
+// Cut each original path into independent runs. Never join across an erased point.
+function erasedParts(parts,a,b,r,aspect=1){
+ const left=Math.min(a[0],b[0])-r,right=Math.max(a[0],b[0])+r;
+ const top=Math.min(a[1],b[1])-r/aspect,bottom=Math.max(a[1],b[1])+r/aspect;
+ function nearSegment(p,u,v){
+   const dx=v[0]-u[0],dy=(v[1]-u[1])*aspect,px=p[0]-u[0],py=(p[1]-u[1])*aspect;
+   const length2=dx*dx+dy*dy;
+   const t=length2 ? Math.max(0,Math.min(1,(px*dx+py*dy)/length2)) : 0;
+   return (px-t*dx)**2+(py-t*dy)**2<=r*r
+ }
+ function side(p,u,v){
+   return (v[0]-u[0])*(p[1]-u[1])-(v[1]-u[1])*(p[0]-u[0])
+ }
+ // Both vertices survived. A sweep can still cross the line between sparse samples.
+ function cutsLink(u,v){
+   if(Math.max(u[1],v[1])<top||Math.min(u[1],v[1])>bottom||
+      Math.max(u[0],v[0])<left||Math.min(u[0],v[0])>right)return false;
+   return nearSegment(a,u,v)||nearSegment(b,u,v)||
+     (side(u,a,b)*side(v,a,b)<0 && side(a,u,v)*side(b,u,v)<0)
+ }
+ const result=[];
+ let touched=false;
+ for(const path of parts){
+   let start=0;
+   for(let i=0;i<path.length;i++){
+     const p=path[i];
+     const remove=p[1]>=top&&p[1]<=bottom&&p[0]>=left&&p[0]<=right&&nearSegment(p,a,b);
+     if(!remove && (i===start||!cutsLink(path[i-1],p)))continue;
+     if(i>start)result.push(path.slice(start,i));
+     start=remove?i+1:i;
+     touched=true
+   }
+   if(!start)result.push(path); // Includes a pending "Начать после разрыва".
+   else if(start<path.length)result.push(path.slice(start))
+ }
+ return touched?result:null
+}
+function eraseTo(q){
+ const target=editTarget();
+ const parts=erasedParts(target.parts,drag.previous,q,drag.radius,stretchY);
+ drag.previous=q;
+ if(!parts)return;
+ if(!drag.edited)rememberEdit();
+ drag.edited=true;
+ target.parts=parts;
+ paint()
+}
+function insertManualPoint(parts,point){
+ // An empty final part is the explicit “Начать после разрыва” command.
+ if(!parts.length)parts.push([]);
+ if(!parts.at(-1).length){parts.at(-1).push(point);return}
+ const [x,y]=point;
+ let best=null;
+ function consider(part,index,dy,dx){
+   if(!best || dy<best.dy || (dy===best.dy && dx<best.dx)){
+     best={part,index,dy,dx}
+   }
+ }
+ for(const part of parts){
+   if(!part.length)continue;
+   for(let i=1;i<part.length;i++){
+     const [ax,ay]=part[i-1],[bx,by]=part[i];
+     if(y<Math.min(ay,by) || y>Math.max(ay,by))continue;
+     const edgeX=ay===by ? Math.max(Math.min(ax,bx),Math.min(x,Math.max(ax,bx))) : ax+(bx-ax)*(y-ay)/(by-ay);
+     consider(part,i,0,Math.abs(x-edgeX))
+   }
+   // Outside a traced interval extend a single end, preserving existing gaps.
+   const first=part[0],last=part.at(-1);
+   if(part.length===1){
+     consider(part,y<first[1]?0:1,Math.abs(y-first[1]),Math.abs(x-first[0]))
+   }else{
+     consider(part,0,Math.abs(y-first[1]),Math.abs(x-first[0]));
+     consider(part,part.length,Math.abs(y-last[1]),Math.abs(x-last[0]))
+   }
+ }
+ best.part.splice(best.index,0,point)
+}
+let cursorScreen=null;
+function updateCursorReadout(){
+ if(!cursorScreen || !d)return;
+ const point=[ox+cursorScreen[0]/z,oy+cursorScreen[1]/zy()];
+ const curve=current(),value=scaledReading(curve,...point,val,scaleNumber());
+ const calibrated=Number.isFinite(value);
+ const number=calibrated?value:point[0];
+ const unit=calibrated?(curve.unit||''):'px';
+ const gain=scaleGain(curve,point[1],scaleNumber()),shift=scaleZeroPx(curve,point[1]);
+ $('cursorX').textContent='X курсора: '+Number(number.toPrecision(6))+(unit?' '+unit:'')+(gain===1?'':' · поправка ×'+gain.toLocaleString('ru-RU',{maximumFractionDigits:4}))+(shift?' · сдвиг нуля '+Number(shift.toFixed(2))+' px':'');
+ $('pos').textContent=point.map(Math.round).join(', ')+' px · '+Math.round(z*100)+'%';
+ showCurveValue(point)
+}
+function showCurveValue(point){
+ if(!visibleOnScan(current())){$('curveValue').textContent='';return}
+ const display=$('curveValue');
+ if(!d)return;
+ const curve=current(),y=point[1],matches=[];
+ for(const part of curve.parts){
+   if(part.length===1 && Math.abs(part[0][1]-y)<0.5)matches.push([part[0][0],scaledReading(curve,part[0][0],part[0][1],val,part[0][2])]);
+   for(let i=1;i<part.length;i++){
+     const a=part[i-1],b=part[i];
+     if(y<Math.min(a[1],b[1]) || y>Math.max(a[1],b[1]))continue;
+     if(a[1]===b[1]){
+       const x=Math.max(Math.min(a[0],b[0]),Math.min(point[0],Math.max(a[0],b[0])));matches.push([x,scaledReading(curve,x,y,val,a[2])]);
+     }else{
+       const t=(y-a[1])/(b[1]-a[1]),x=a[0]+(b[0]-a[0])*t;
+       const v=scaledReading(curve,a[0],a[1],val,a[2]),w=scaledReading(curve,b[0],b[1],val,b[2]);
+       matches.push([x,(curve.scaleZeroPx?.length||curve.scaleGain?.length||curve.scaleBands?.length||a[2]!==b[2])?(Number.isFinite(v)&&Number.isFinite(w)?v+(w-v)*t:''):scaledReading(curve,x,y,val,a[2])])
+     }
+   }
+ }
+ const depth=val(d.y,depthRow(curve,y)),format=n=>Number(n.toPrecision(6)).toString();
+ const depthText=depth===''?'Y '+format(y)+' px':format(depth)+' м';
+ if(!matches.length){display.textContent=curve.name+' · глубина '+depthText+' · нет данных на этой глубине';return}
+ const [x,value]=matches.reduce((best,p)=>Math.abs(p[0]-point[0])<Math.abs(best[0]-point[0])?p:best);
+ const valueText=value===''?'X '+format(x)+' px':format(value)+(curve.unit?' '+curve.unit:'');
+ display.textContent=curve.name+' · глубина '+depthText+' · X кривой: '+valueText
+}
+$('pullRadius').oninput=()=>{$('pullSize').value=$('pullRadius').value+' px'};
+
+function grabCurve(q){
+ let best=12/z, hit=null;
+ for(const part of editTarget().parts){
+   for(let i=0;i<part.length;i++){
+     const a=part[i], b=part[i+1]||a;
+     const dx=b[0]-a[0], dy=(b[1]-a[1])*stretchY;
+     const t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*stretchY*dy)/(dx*dx+dy*dy||1)));
+     const y=a[1]+t*(b[1]-a[1]), distance=viewDistance([a[0]+t*dx,y],q);
+     if(distance<best){best=distance;hit={part,center:y,start:q,radius:$('pullRadius').valueAsNumber/zy()}}
+   }
+ }
+ return hit
+}
+
+function pullShape(grab,q){
+ const {part,center,start,radius}=grab, dx=q[0]-start[0];
+ // Bound the vertical derivative so that depths stay in order during a drag.
+ const dy=Math.max(-radius*.6,Math.min(radius*.6,q[1]-start[1]));
+ if(!dx && !dy)return null;
+ const result=[];
+ function append(x,y,tag){
+   const t=Math.max(0,1-Math.abs(y-center)/radius), weight=t*t*(3-2*t);
+   result.push([x+dx*weight,y+dy*weight,...tag])
+ }
+ for(let i=0;i<part.length;i++){
+   const [x,y]=part[i];append(x,y,part[i].slice(2));
+   if(i+1===part.length)break;
+   const [nx,ny]=part[i+1];
+   // Add support inside sparse segments, including the grab depth and both limits.
+   const sign=ny>=y?1:-1;
+   for(let step=-4;step<=4;step++){
+     const sample=center+sign*step*radius/4;
+     if((sample-y)*sign>0 && (ny-sample)*sign>0)
+       append(x+(nx-x)*(sample-y)/(ny-y),sample,(Math.abs(sample-y)<Math.abs(sample-ny)?part[i]:part[i+1]).slice(2))
+   }
+ }
+ return result
+}
+
+function near(q){let best=9/z,hit;for(let p of editTarget().parts)p.forEach((v,i)=>{let a=viewDistance(v,q);if(a<best){hit=[p,i];best=a}});return hit}
+for(const id of ['depth','scale'])$(id).onclick=()=>{
+ selectMode('mark',true);
+ axis={id};
+ msg('Щёлкните по подписанному делению на скане.')
+};
+$('finishAxis').onclick=()=>{axis=null;msg('Выбор отметок завершён.')};
+function anchor(q){
+ const dep=axis.id==='depth',v=prompt(dep?'Глубина на делении, м':'Значение на делении');
+ if(v===null)return;
+ const n=Number(v.replace(',','.')),p=q[dep?1:0];
+ if(!v.trim()||!Number.isFinite(n)||(!dep&&current()[kindKey()]==='log'&&n<=0)){msg('Введите допустимое число.');return}
+ const old=(dep?d.y:current()[axisKey()])||[];
+ if(old.some(mark=>mark[0]===p)){msg('На этой координате уже есть отметка. Удалите её для замены.');return}
+ const marks=[...old,[p,n]].sort((a,b)=>a[0]-b[0]);
+ if(marks.length>1){
+   const direction=Math.sign(marks[1][1]-marks[0][1]);
+   if(!direction||marks.some((mark,i)=>i>0&&Math.sign(mark[1]-marks[i-1][1])!==direction)){
+     msg('Значения отметок должны последовательно возрастать или убывать.');return
+   }
+ }
+ snapshot();if(dep)d.y=marks;else current()[axisKey()]=marks;changed();
+ msg('Отметка сохранена. Добавьте следующую или нажмите «Завершить выбор».')
+}
+let postPreview=null;
+function clearPostPreview(){
+ postPreview=null;
+ $('postInterp').checked=false;
+ $('postInfo').textContent='';
+}
+function renderGapOptions(){
+ const curve=current(),select=$('postGap'),previous=select.gapCurve===curve?select.value:'';
+ const options=[['','Внутри размеченных участков']];
+ const groups=curve.parts.flatMap((part,id)=>{
+  if(!part.length)return [];
+  let lo=Infinity,hi=-Infinity;
+  for(const [,y] of part){lo=Math.min(lo,y);hi=Math.max(hi,y)}
+  return [{id,lo,hi}];
+ }).sort((a,b)=>a.lo-b.lo);
+ const label=y=>d.y?.length>=2?Number(val(d.y,y).toFixed(3))+' м':Number(y.toFixed(2))+' px';
+ let end=null;
+ for(const group of groups){
+  if(end&&end.hi<group.lo){
+   const a=curve.parts[end.id],b=curve.parts[group.id];
+   if([a[0][1],a.at(-1)[1]].includes(end.hi)&&[b[0][1],b.at(-1)[1]].includes(group.lo))
+    options.push([end.id+':'+group.id,'Разрыв '+label(end.hi)+' → '+label(group.lo)]);
+  }
+  if(!end||group.hi>end.hi)end=group;
+ }
+ opts(select,options);select.gapCurve=curve;
+ select.value=options.some(([key])=>key===previous)?previous:'';
+}
+// Least-squares isotonic fit in stroke order, with subpixel separation.
+function fitStrokeDepths(part){
+ if(part.length<2)return part;
+ const ys=part.map(p=>p[1]);
+ let lo=Infinity,hi=-Infinity,trend=0;
+ for(let i=0;i<ys.length;i++){
+  lo=Math.min(lo,ys[i]);hi=Math.max(hi,ys[i]);
+  trend+=(i-(ys.length-1)/2)*(ys[i]-ys[0]);
+ }
+ if(hi===lo)return part;
+ const direction=Math.sign(ys.at(-1)-ys[0])||Math.sign(trend)||1;
+ if(ys.every((y,i)=>!i||direction*(y-ys[i-1])>0))return part;
+ const spacing=Math.min(.25,(hi-lo)/(2*(ys.length-1)));
+ const blocks=[];
+ for(let i=0;i<ys.length;i++){
+  let sum=direction*ys[i]-i*spacing,count=1;
+  while(blocks.length && blocks.at(-1).mean>sum/count){
+   const prev=blocks.pop();sum+=prev.sum;count+=prev.count;
+  }
+  blocks.push({sum,count,mean:sum/count});
+ }
+ const lower=direction>0?lo:-hi, upper=lower+hi-lo-(ys.length-1)*spacing;
+ const fitted=[];
+ for(const {mean,count} of blocks){
+  const base=Math.max(lower,Math.min(upper,mean));
+  for(let k=0;k<count;k++)fitted.push(direction*(base+fitted.length*spacing));
+ }
+ return part.map(([x,y,...tags],i)=>[x,fitted[i],...tags]);
+}
+function joinWholeInterval(parts,coordinate,fromCoordinate){
+ let corrected=0;
+ const points=parts.flatMap(part=>fitStrokeDepths(part).map((p,i)=>{
+  const original=part[i];
+  if(Math.abs(p[1]-original[1])<1e-10)return p;
+  corrected++;
+  const x=fromCoordinate(coordinate(original),p[2],p[1]);
+  if(!Number.isFinite(x))throw Error('Проверьте шкалу около строки '+original[1]+' px.');
+  return [x,p[1],...p.slice(2)];
+ })).sort((a,b)=>a[1]-b[1]);
+ const joined=[],ranges=[];
+ for(const part of parts){
+  if(!part.length)continue;
+  let min=Infinity,max=-Infinity;
+  for(const [,y] of part){min=Math.min(min,y);max=Math.max(max,y)}
+  ranges.push([min,max]);
+ }
+ let gaps=0,end=null,duplicates=0;
+ for(const [lo,hi] of ranges.sort((a,b)=>a[0]-b[0])){
+  if(end!==null&&lo>end)gaps++;
+  end=end===null?hi:Math.max(end,hi);
+ }
+ for(let i=0;i<points.length;){
+  const first=points[i],y=first[1];
+  let j=i+1;
+  while(j<points.length&&points[j][1]===y)j++;
+  if(j===i+1)joined.push(first);
+  else{
+   const xs=points.slice(i,j).map(coordinate);
+   if(xs.some(x=>!Number.isFinite(x)))throw Error('Проверьте калибровку на строке '+y+' px.');
+   const mean=xs.reduce((sum,x)=>sum+x,0)/xs.length;
+   const x=fromCoordinate(mean,first[2],y);
+   if(!Number.isFinite(x))throw Error('Проверьте шкалу на строке '+y+' px.');
+   joined.push([x,y,...first.slice(2)]);duplicates++;
+  }
+  i=j;
+ }
+ if(joined.length<2)throw Error('Для обработки нужны две точки на разных глубинах.');
+ return {joined,gaps,duplicates,corrected};
+}
+function updateInterpolation(apply=false,whole=false){
+ clearPostPreview();
+ try{
+  if(!d||(!whole&&!current()?.parts.some(part=>part.length>=2)&&!$('postGap').value))throw Error('Выберите кривую с участком хотя бы из двух точек.');
+  const curve=current(),step=$('postStep').valueAsNumber,cubic=$('postMethod').value==='pchip';
+  if(proposal||extension||fragment||drag)throw Error('Завершите текущую правку кривой.');
+  if(!Number.isFinite(step)||step<=0)throw Error('Введите положительный шаг.');
+  let depth=y=>y,row=y=>y;
+  if($('postUnit').value==='m'){
+   const marks=[...(d.y||[])].sort((a,b)=>a[0]-b[0]);
+   const direction=marks.length>=2?Math.sign(marks[1][1]-marks[0][1]):0;
+   if(!direction||marks.some(([p,v],i)=>i&&(p===marks[i-1][0]||Math.sign(v-marks[i-1][1])!==direction)))
+    throw Error('Для шага в метрах задайте монотонную шкалу глубины или выберите пиксели.');
+   const inverse=marks.map(([p,v])=>[v,p]);
+   depth=y=>val(marks,y);row=v=>val(inverse,v);
+  }
+  const scaled=!!curve.scaleZeroPx?.length||!!curve.scaleGain?.length||!!curve.scaleBands?.length||curve.parts.some(part=>part.some(p=>scaleSuffix(p[2])));
+  const inverses={};
+  function pixelFor(value,tag,y){
+   const key=tag||0,[axis,log]=pointAxis(curve,tag);
+   inverses[key]??=axis.map(([p,v])=>[log?Math.log(v):v,p]);
+   const raw=value/scaleGain(curve,y,tag)/(tag?1:rangeFactor(curve,y));
+   return val(inverses[key],log?Math.log(raw):raw)+scaleZeroPx(curve,y);
+  }
+  let added=0;
+  const gap=whole?'':$('postGap').value;
+  let gaps=0,duplicates=0,corrected=0;
+  let source=curve.parts,bridgeIndex=-1,join=-1,reverse=false;
+  const smoothing=whole||$('postSmooth').checked,radius=$('smoothRadius').valueAsNumber;
+  if(smoothing&&(!Number.isFinite(radius)||radius<1||radius>200))throw Error('Укажите радиус сглаживания от 1 до 200 пикселей.');
+  if(whole){
+   const interval=joinWholeInterval(source,scaled?p=>scaledReading(curve,p[0],p[1],val,p[2]):p=>p[0],scaled?pixelFor:x=>x);
+   source=[interval.joined];gaps=interval.gaps;duplicates=interval.duplicates;corrected=interval.corrected;
+  }
+  let moved=0;
+  function smoothCount(part,include){
+   const result=smoothPart(part,curve,radius,include);
+   moved+=result.filter((p,i)=>Math.abs(p[0]-part[i][0])>1e-8).length;
+   return result;
+  }
+  if(smoothing&&!gap)source=source.map(part=>smoothCount(part));
+  if(gap){
+   const [left,right]=gap.split(':').map(Number);
+   const ascending=part=>part[0][1]>part.at(-1)[1]?part.slice().reverse():part;
+   let a=ascending(source[left]),b=ascending(source[right]);
+   reverse=a!==source[left];
+   if(smoothing){
+    const top=a.at(-1)[1],bottom=b[0][1];
+    a=smoothCount(a,(p,i)=>i>0&&top-p[1]<=radius);
+    b=smoothCount(b,(p,i)=>i<b.length-1&&p[1]-bottom<=radius);
+   }
+   bridgeIndex=a.length;join=left;
+   source=source.map((part,i)=>i===left?a.concat(b):part);
+   source=source.map((part,i)=>i===right?null:part);
+  }
+  const parts=source.map((part,index)=>{
+   if(gap&&index!==join)return part;
+   if(part.length<2)return part.slice();
+   const samples=scaled?part.map(([x,y,tag])=>[scaledReading(curve,x,y,val,tag),y]):part;
+   if(scaled&&samples.some(([v])=>!Number.isFinite(v)))throw Error('Задайте минимум две отметки для каждой используемой шкалы.');
+   const slopes=cubic?cubicSlopes(samples):null;
+   if(cubic&&!slopes)throw Error('Для PCHIP глубина внутри каждого участка должна строго возрастать или убывать.');
+   const points=[part[0]];
+   for(let i=1;i<part.length;i++){
+    if(gap&&i!==bridgeIndex){points.push(part[i]);continue}
+    const y=part[i-1][1],dy=part[i][1]-y,from=depth(y),span=depth(part[i][1])-from;
+    const count=Math.max(1,Math.ceil(Math.abs(span)/step-1e-10));
+    added+=count-1;
+    if(!Number.isFinite(count)||added>200000)throw Error('Слишком много новых точек. Увеличьте шаг.');
+    for(let j=1;j<count;j++){
+     const py=row(from+span*j/count);
+     const v=curveX(samples,i,(py-y)/dy,slopes);
+     const tag=(j/count<.5?part[i-1]:part[i]).slice(2);
+     points.push([scaled?pixelFor(v,tag[0],py):v,py,...tag]);
+    }
+    points.push(part[i]);
+   }
+   return reverse?points.reverse():points;
+  }).filter(part=>part!==null);
+  let status=(smoothing?'Сглаживание: смещено точек '+moved+' (радиус '+radius+' px). ':'')+'Интерполяция: добавлено точек '+added+'.';
+  if(!added)status+=' Шаг между точками уже достаточно мал.';
+  if(apply){
+   if(whole){
+    const base=curve.name+' · обработанная';
+    let name=base,n=1;
+    while(d.curves.some(c=>c.name===name))name=base+' ('+(++n)+')';
+    const result=structuredClone(curve);
+    Object.assign(result,{name,parts:structuredClone(parts),hidden:false,transparency:0,color:curve.color==='#146c94'?'#a34e14':'#146c94'});
+    if(result.scaleGroup||result.inputScale>1){result.scaleGroup=crypto.randomUUID();result.groupName=name}
+    snapshot();d.curves.push(result);d.active=d.curves.length-1;$('show').checked=true;changed();
+    status='Создана «'+name+'». Исправлена глубина точек: '+corrected+'. Заполнено разрывов: '+gaps+'. Глубин с объединёнными точками: '+duplicates+'. '+status;
+   }else if(added||gap||moved){$('postGap').value='';snapshot();curve.parts=parts;changed();msg('Обработка применена. Доступна отмена.')}
+   $('postInfo').textContent=status;
+  }else{
+   postPreview={curve,parts};$('postInterp').checked=true;$('postInfo').textContent=status;
+  }
+ }catch(e){$('postInfo').textContent=e.message}
+ paint();
+}
+$('postInterp').onchange=()=>{if($('postInterp').checked)updateInterpolation();else{clearPostPreview();paint()}};
+$('peakKeep').oninput=()=>{$('peakKeepValue').value=$('peakKeep').value+'%'};
+for(const id of ['postStep','postUnit','postMethod','postGap','postSmooth','smoothRadius','peakKeep'])$(id).onchange=()=>{if($('postInterp').checked)updateInterpolation();else $('postInfo').textContent=''};
+$('processWhole').onclick=()=>updateInterpolation(true,true);
+$('applyInterp').onclick=()=>updateInterpolation(true);
+function smoothPart(part,curve,radius,include=(p,i)=>i>0&&i<part.length-1){
+ const keep=$('peakKeep').valueAsNumber/100;
+ const rows=part.slice().sort((a,b)=>a[1]-b[1]);
+ return part.map((point,i)=>{
+  if(!include(point,i))return point;
+  const y=point[1],factor=point[2]|| (rangeFactor(curve,y)===5?5:1);
+  let lo=0,hi=rows.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid][1]<y-radius)lo=mid+1;else hi=mid}
+  let sum=0,weight=0,minX=point[0],maxX=point[0];
+  for(let j=lo;j<rows.length&&rows[j][1]<=y+radius;j++){
+   const [x,row]=rows[j];if((rows[j][2]||(rangeFactor(curve,row)===5?5:1))!==factor)continue;
+   const w=1-Math.abs(row-y)/(radius+1);sum+=x*w;weight+=w;minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+  }
+  const mean=sum/weight,delta=point[0]-mean;
+  // Relative displacement reaches one at the outermost point on either side.
+  const span=delta>=0?maxX-mean:mean-minX;
+  const strength=span>0?Math.min(1,Math.abs(delta)/span):0;
+  return [mean+keep*strength*strength*delta,y,...point.slice(2)];
+ });
+}
+$('smooth').onclick=()=>{
+ const radius=Number($('smoothRadius').value);
+ if(!Number.isFinite(radius)||radius<1||radius>200){err('Укажите радиус от 1 до 200 пикселей.');return}
+ const curve=current();
+ if(!curve.parts.some(part=>part.length>=3)){err('Для сглаживания нужны участки минимум из трёх точек.');return}
+ snapshot();
+ curve.parts=curve.parts.map(part=>smoothPart(part,curve,radius));
+ err('');changed();$('postInfo').textContent='Активная кривая сглажена, радиус '+radius+' px. Доступна отмена.'
+};
+let fragment=null;
+// Selection is a preview until the user explicitly separates the points.
+let extractMessage='';
+function fragmentBox(a,b){
+ const box=selectionBox(a,b);
+ if(mode==='extract'&&$('extractShape').value==='band'){
+  box[0]=Math.min(0,drawingBounds[0],ox);
+  box[2]=Math.max(s.w,drawingBounds[2],ox+cv.clientWidth/z)
+ }
+ return box
+}
+function clearExtraction(){
+ fragment=null;extractMessage='';
+ if(drag?.fragment)drag=null;
+ syncExtraction();paint();msg('')
+}
+function canExtract(){
+ return !!fragment?.count&&!fragment.steps.length&&!drag&&!extension&&!proposal&&!postPreview&&!axis&&
+  !changing&&!failed&&fragment.source===current().parts&&$('show').checked&&visibleOnScan(current())&&current().transparency!==100
+}
+const pointForms=new Intl.PluralRules('ru');
+function formatPointCount(n){
+ const words={one:'точка',few:'точки',many:'точек'};
+ return n.toLocaleString('ru-RU')+' '+(words[pointForms.select(n)]||'точек')
+}
+function syncExtraction(){
+ $('extractFromBox').disabled=$('extractApply').disabled=!canExtract();
+ $('extractClear').disabled=!fragment&&!drag?.fragment;
+ if(mode!=='extract')return;
+ const hint=$('extractHint');
+ if(fragment&&fragment.source===current().parts){
+  hint.textContent=formatPointCount(fragment.count)+' · '+fragment.range
+ }else hint.textContent=extractMessage||($('extractShape').value==='band'?'Проведите от начала интервала до конца':'Обведите точки активной кривой');
+ hint.title=hint.textContent
+}
+$('extractShape').onchange=$('extractClear').onclick=clearExtraction;
+function selectedRange(runs){
+ let min=Infinity,max=-Infinity;
+ for(const run of runs)if(run.selected)for(const [,y] of run.points){min=Math.min(min,y);max=Math.max(max,y)}
+ return noteRange({points:[[0,min],[0,max]]})
+}
+function separateFragment(){
+ if(!canExtract()||!['extract','fragment'].includes(mode))return;
+ const source=current(),base=source.name+' · фрагмент';
+ let name=base,n=1;
+ while(d.curves.some(c=>c.name===name))name=base+' '+(++n);
+ const result=fresh(name);
+ result.color=['#8c33bf','#0079ff','#dc3580','#00845c','#b35309'].find(color=>!d.curves.some(c=>c.color===color))||
+  (source.color==='#8c33bf'?'#0079ff':'#8c33bf');
+ // An independent curve uses its own primary axis, even if cut from scale 2+.
+ result.x=structuredClone(source[axisKey()]||[]);
+ result.kind=source[kindKey()]||'linear';result.unit=source.unit||'';
+ if(source.scaleBands)result.scaleBands=structuredClone(source.scaleBands);
+ if(source.depthTies)result.depthTies=structuredClone(source.depthTies);
+ if(source.scaleZeroPx)result.scaleZeroPx=structuredClone(source.scaleZeroPx);
+ if(source.scaleGain&&scaleNumber()===1)result.scaleGain=structuredClone(source.scaleGain);
+ for(const key of ['lineWidth','pointDiameter'])if(key in source)result[key]=source[key];
+ result.parts=fragment.runs.filter(run=>run.selected).map(run=>run.points.map(([x,y,tag])=>tag?[x,y,1]:[x,y]));
+ const remainder=fragment.runs.filter(run=>!run.selected).map(run=>run.points);
+ // Do not join the two sides of the cut or duplicate the original notes.
+ snapshot();
+ source.parts=remainder;
+ d.curves.push(result);d.active=d.curves.length-1;
+ fragment=null;closeIssues();selectMode('mark');changed();updateCursorReadout();
+ msg('Создана кривая «'+name+'». Доступна отмена.');
+ openScaleDialog(source)
+}
+$('extractFromBox').onclick=$('extractApply').onclick=separateFragment;
+
+function canAssignScale(source){
+ return d.curves.length>1&&source.parts.some(part=>part.length)&&!source.scaleGroup
+}
+function groupRoot(curve){
+ if(!curve.scaleGroup)return curve;
+ return d.curves.find(c=>c.scaleGroup===curve.scaleGroup&&(c.inputScale||1)===1)||
+        d.curves.find(c=>c.scaleGroup===curve.scaleGroup)
+}
+function scaleOwner(root,n){
+ if(!root.scaleGroup)return n===1?root:null;
+ return d.curves.find(c=>c.scaleGroup===root.scaleGroup&&(c.inputScale||1)===n)
+}
+function selectedDestination(){
+ const index=$('scaleDestination').value;
+ return index===''?null:d.curves[Number(index)]
+}
+function openScaleDialog(origin){
+ const source=current();
+ if(!canAssignScale(source)||changing||failed||drag)return;
+ if(extension||proposal||postPreview||fragment||axis){$('assignScale').title='Сначала завершите текущую правку.';msg($('assignScale').title);return}
+ const targets=d.curves.flatMap((c,i)=>c!==source&&groupRoot(c)===c?[[i,c.name]]:[]);
+ opts($('scaleDestination'),[['','Выберите кривую'],...targets]);
+ if(origin)$('scaleDestination').value=d.curves.indexOf(groupRoot(origin));
+ const count=source.parts.reduce((n,part)=>n+part.length,0);
+ $('scaleSummary').textContent='«'+source.name+'» · '+formatPointCount(count);
+ $('leaveSeparate').textContent=origin?'Оставить отдельно':'Отмена';
+ renderDestinationScales();$('scaleDialog').showModal();
+ $(origin?'destinationNumber':'scaleDestination').focus()
+}
+function renderDestinationScales(){
+ const root=selectedDestination(),items=[['','Выберите шкалу']];
+ if(root){
+  const numbers=groupScales(root);
+  for(const n of [...numbers,numbers.at(-1)+1]){
+   const owner=scaleOwner(root,n);
+   const [marks,log]=pointAxis(owner||root,n);
+   const sorted=[...(marks||[])].sort((a,b)=>a[0]-b[0]);
+   const limits=projectionAxis(marks,log,false)?
+     [sorted[0][1],sorted.at(-1)[1]].map(v=>Number(v).toLocaleString('ru-RU',{maximumSignificantDigits:9})).join(' … ')+(root.unit?' '+root.unit:'')+(log?' · лог.':''):'без калибровки';
+   const count=owner?.parts.reduce((sum,p)=>sum+p.length,0)||0;
+   items.push([n,'Шкала '+n+' · '+limits+' · '+(count?formatPointCount(count):owner?'пустая':'новая')])
+  }
+ }
+ opts($('destinationNumber'),items);$('destinationNumber').disabled=!root;
+ checkAssignment()
+}
+function checkAssignment(){
+ const root=selectedDestination(),n=Number($('destinationNumber').value),source=current();
+ const hint=$('scaleHint'),apply=$('commitScale');
+ hint.classList.remove('warn');apply.disabled=true;
+ if(failed||changing||!canAssignScale(source)){hint.textContent='Не удалось подтвердить состояние проекта.';return}
+ if(!root||root===source||!n){
+  hint.textContent='Точки останутся на тех же местах скана. Значения будут определяться по выбранной шкале.';
+  return
+ }
+ const owner=scaleOwner(root,n);
+ const calibrated=projectionAxis(...pointAxis(owner||root,n),false);
+ hint.textContent=(owner?'Точки перейдут в «'+owner.name+'» отдельными участками.':'У «'+root.name+'» появится шкала '+n+'.')+
+  ' Координаты на скане сохранятся. Самостоятельная кривая исчезнет из списка.';
+ if(!calibrated){
+  hint.classList.add('warn');
+  hint.textContent+=' Для расчёта значений задайте отметки в разделе «Шкалы».'
+ }
+ apply.disabled=false;
+ return {root,n,source,calibrated}
+}
+$('assignScale').onclick=()=>openScaleDialog();
+$('scaleDestination').onchange=renderDestinationScales;
+$('destinationNumber').onchange=checkAssignment;
+$('leaveSeparate').onclick=()=>$('scaleDialog').close();
+$('commitScale').onclick=()=>{
+ if(!$('scaleDialog').open)return;
+ const plan=checkAssignment();if(!plan)return;
+ const {root,n,source,calibrated}=plan;
+ const incoming=source.parts.filter(part=>part.length).map(part=>part.map(([x,y])=>[x,y,n]));
+ snapshot();
+ let target=scaleOwner(root,n);
+ if(!target){
+  root.scaleGroup??=crypto.randomUUID();root.groupName??=root.name;
+  target=scaleBranch(root,n)
+ }
+ // Preserve every run, including coincident depths. LAS validation belongs to export.
+ target.parts=target.parts.concat(incoming);
+ for(const key of ['textNotes','reviewStrokes'])if(source[key]?.length)target[key]=[...(target[key]||[]),...source[key]];
+ target.hidden=false;
+ d.curves.splice(d.curves.indexOf(source),1);d.active=d.curves.indexOf(target);
+ $('scaleDialog').close();closeIssues();selectMode('mark');changed();updateCursorReadout();
+ if(!calibrated){
+  $('scales').open=true;
+  $('scales').scrollIntoView({block:'nearest'})
+ }
+ msg('Точки перенесены на шкалу '+n+' кривой «'+root.name+'». '+(calibrated?'Доступна отмена.':'Задайте отметки шкалы.'));
+};
+
+function selectionBox(a,b){
+ return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]
+}
+function insideBox([x,y],[l,t,r,b]){return x>=l && x<=r && y>=t && y<=b}
+function splitFragment(parts,box){
+ const runs=[];let count=0;
+ for(const part of parts){
+   let run=null;
+   if(!part.length)runs.push({selected:false,points:[]});
+   for(const point of part){
+     const selected=insideBox(point,box);
+     if(!run || run.selected!==selected){run={selected,points:[]};runs.push(run)}
+     run.points.push(point);if(selected)count++
+   }
+ }
+ return {runs,count}
+}
+function fragmentEdge(q){
+ if(!fragment || fragment.source!==editTarget().parts)return null;
+ const [left,top,right,bottom]=fragment.box;
+ if(right===left || q[1]<top-6/zy() || q[1]>bottom+6/zy())return null;
+ const edge=Math.abs(q[0]-left)<Math.abs(q[0]-right)?0:2;
+ return Math.abs(q[0]-fragment.box[edge])*z<=6?edge:null
+}
+function edgeFactor(gesture,q){
+ const width=fragment.box[2]-fragment.box[0];
+ return Math.max(.001,1+(gesture.edge===2?1:-1)*(q[0]-gesture.a[0])/width)
+}
+function startFragment(e,q){
+ const target=editTarget();
+ if(!extension?.parts && (!$('show').checked || !visibleOnScan(current()) || current().transparency===100)){
+   if(mode==='extract'){extractMessage='Включите показ активной кривой';syncExtraction()}
+   return
+ }
+ if(mode==='extract'){fragment=null;extractMessage=''}
+ const move=fragment?.source===target.parts && insideBox(q,fragment.box);
+ const edge=fragmentEdge(q);
+ if(!move && edge===null){
+   if(fragment?.steps.length){msg('Сначала примените или сбросьте текущий фрагмент.');return}
+   fragment=null
+ }
+ drag={fragment:edge!==null?'resize':move?'move':'select',edge,a:q,b:q,target,source:target.parts,pointer:e.pointerId};
+ cv.setPointerCapture(e.pointerId);paint()
+}
+function fragmentShift(a,b){
+ return [b[0]-a[0],$('lockDepth').checked?0:b[1]-a[1]]
+}
+function finishFragment(q){
+ const gesture=drag;drag=null;
+ if(gesture.source!==editTarget().parts){fragment=null;paint();return}
+ if(gesture.fragment==='select'){
+   const box=fragmentBox(gesture.a,q),selection=splitFragment(gesture.source,box);
+   if(selection.count){
+     fragment={...selection,range:selectedRange(selection.runs),box,originalBox:box,source:gesture.source,steps:[],pose:{k:1,x:0,y:0,moved:false}};
+     if(mode==='extract')msg('Выделение готово. Нажмите «В отдельную кривую».');
+     else msg('Выбрано точек: '+selection.count+'. Тяните за боковой край для растяжения или внутри рамки для переноса.')
+   }else{
+    if(mode==='extract')extractMessage='В выделении нет точек активной кривой';
+    msg('В рамке нет точек выбранной кривой.')
+   }
+ }else if(fragment && gesture.fragment==='resize'){
+   const factor=edgeFactor(gesture,q);
+   if(factor!==1)applyFragmentScale(gesture.target,factor,fragment.box[2-gesture.edge]);
+ }else if(fragment){
+   const [dx,dy]=fragmentShift(gesture.a,q);
+   if(dx||dy){
+     const pose=fragment.pose;
+     stageFragment({...pose,x:pose.x+dx,y:pose.y+dy,moved:true})
+   }
+ }
+ paint()
+}
+$('scaleFragment').onclick=()=>{
+ const target=editTarget();
+ if(mode!=='fragment' || drag || !fragment || fragment.source!==target.parts)return;
+ const factor=$('fragmentFactor').valueAsNumber;
+ if(!Number.isFinite(factor) || factor<=0){msg('Введите коэффициент больше нуля.');return}
+ let left=Infinity,right=-Infinity;
+ for(const run of fragment.runs)if(run.selected)for(const [x] of run.points){
+   left=Math.min(left,x);right=Math.max(right,x)
+ }
+ if(factor===1 || left===right){msg('При этом масштабе ширина фрагмента не меняется.');return}
+ left=left*fragment.pose.k+fragment.pose.x;right=right*fragment.pose.k+fragment.pose.x;
+ const side=$('fragmentAnchor').value;
+ applyFragmentScale(target,factor,side==='left'?left:side==='right'?right:(left+right)/2)
+};
+function applyFragmentScale(target,factor,anchor){
+ const pose=fragment.pose;
+ stageFragment({...pose,k:pose.k*factor,x:anchor+(pose.x-anchor)*factor})
+}
+function setFragmentPose(pose){
+ const [l,t,r,b]=fragment.originalBox;
+ fragment.pose=pose;
+ fragment.box=[l*pose.k+pose.x,t+pose.y,r*pose.k+pose.x,b+pose.y];
+ paint()
+}
+function stageFragment(pose){
+ const [left,,right]=fragment.originalBox;
+ if(![left,right].every(x=>Math.abs(x*pose.k+pose.x)<=Number.MAX_SAFE_INTEGER)){
+   msg('Слишком большой масштаб или сдвиг.');return
+ }
+ fragment.steps.push(fragment.pose);setFragmentPose(pose);
+ msg('Черновик. Двигайте фрагмент дальше или нажмите «Применить фрагмент».')
+}
+function approveFragment(){
+ if(!fragment?.steps.length || drag || fragment.source!==editTarget().parts)return;
+ const {k,x,y,moved}=fragment.pose;
+ const transform=([px,py,...tag])=>[px*k+x,py+y,...tag];
+ const target=editTarget();
+ rememberEdit();
+ if(moved)target.parts=fragment.runs.map(run=>run.selected?run.points.map(transform):run.points);
+ else{
+   const selected=new Set(fragment.runs.filter(run=>run.selected).flatMap(run=>run.points));
+   target.parts=target.parts.map(part=>part.map(p=>selected.has(p)?transform(p):p))
+ }
+ fragment=null;finishEdit();paint();msg('Фрагмент применён. Доступна отмена.')
+}
+$('approveFragment').onclick=approveFragment;
+$('cancelFragment').onclick=()=>{fragment=null;drag=null;paint();msg('Черновик сброшен.')};
+function drawFragment(){
+ if(mode!=='fragment'&&mode!=='extract')return;
+ if(fragment && fragment.source!==editTarget().parts)fragment=null;
+
+ syncExtraction();
+ let box=drag?.fragment==='select'?fragmentBox(drag.a,drag.b):fragment?.box;
+ $('scaleFragment').disabled=!fragment || !!drag;
+ $('approveFragment').disabled=!fragment?.steps.length || !!drag;
+ $('cancelFragment').disabled=!fragment;
+ if(!box)return;
+ const [dx,dy]=drag?.fragment==='move' && fragment?fragmentShift(drag.a,drag.b):[0,0];
+ ctx.save();ctx.translate((dx-ox)*z,(dy-oy)*zy());ctx.strokeStyle=ctx.fillStyle='#c35400';ctx.setLineDash([5,4]);ctx.lineWidth=1.5;
+ const resizing=drag?.fragment==='resize',factor=resizing?edgeFactor(drag,drag.b):1;
+ const anchor=resizing?box[2-drag.edge]:0;
+ const px=x=>(resizing?anchor+(x-anchor)*factor:x)*z;
+ const midY=(box[1]+box[3])*zy()/2;
+ if(mode==='extract'){
+  ctx.save();ctx.globalAlpha=.09;
+  ctx.fillRect(px(box[0]),box[1]*zy(),px(box[2])-px(box[0]),(box[3]-box[1])*zy());
+  ctx.restore()
+ }
+ ctx.strokeRect(px(box[0]),box[1]*zy(),px(box[2])-px(box[0]),(box[3]-box[1])*zy());ctx.setLineDash([]);
+ if(mode==='extract')ctx.lineWidth=2.5;
+ for(const run of fragment?.runs||[])if(run.selected){
+   const pose=fragment.pose;
+   ctx.beginPath();run.points.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](px(x*pose.k+pose.x),(y+pose.y)*zy()));ctx.stroke();
+   for(const [x,y] of run.points)ctx.fillRect(px(x*pose.k+pose.x)-2,(y+pose.y)*zy()-2,4,4)
+ }
+ if(fragment&&mode==='fragment'){
+   for(const edge of [0,2]){ctx.fillRect(px(box[edge])-4,midY-6,8,12)}
+ }
+ if(resizing){
+   const label='× '+factor.toLocaleString('ru-RU',{maximumFractionDigits:3});
+   ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+   ctx.font='bold 15px system-ui';const width=ctx.measureText(label).width+12;
+   const x=Math.max(0,Math.min(cv.clientWidth-width,(drag.b[0]-ox)*z+12));
+   const y=Math.max(22,Math.min(cv.clientHeight,(drag.b[1]-oy)*zy()-8));
+   ctx.fillRect(x,y-21,width,21);ctx.fillStyle='white';ctx.fillText(label,x+6,y-5)
+ }
+ ctx.restore()
+}
+cv.onpointerdown=e=>{if(!s||changing||drag||scanPan||depthGrab||e.button===2)return;setToolModifiers(e.metaKey,e.shiftKey);if(!fixedToolbar(mode) && (e.button===1 || (e.button===0 && commandHeld && shiftHeld))){beginErase(e);return}let q=xy(e);if(space||mode==='pan'||(fixedToolbar(mode)&&e.button===1)){drag={pan:true,x:e.clientX,y:e.clientY,ox,oy}}else if(mode==='memo'){
+ if(e.button!==0||failed||q[0]<0||q[1]<0||q[0]>=s.w||q[1]>=s.h)return;
+ drag={memo:true,pointer:e.pointerId,a:q,b:q,shape:$('memoShape').value,curve:current()};
+ cv.setPointerCapture(e.pointerId);paint();return
+}else if(mode==='fragment'||mode==='extract'){if(mode==='extract'&&(axis||extension||proposal||postPreview||failed)){extractMessage='Завершите текущую правку';syncExtraction();return}startFragment(e,q);return}else if(!editsDrawingPlane() && (q[0]<0||q[1]<0||q[0]>=s.w||q[1]>=s.h))return;else if(mode==='sweep'){
+ if(e.button!==0||failed)return;
+ drag={sweep:[q],pointer:e.pointerId};cv.setPointerCapture(e.pointerId);paint();return
+}else if(mode==='pickInk'){pickScanColor(q);return}else if(mode==='rectify'){
+ const cursor=pointerPoint(e),hit=rectificationPoints.findIndex(p=>viewDistance(p,cursor)*z<18);
+ if(hit>=0){drag={alignment:hit};cv.setPointerCapture(e.pointerId)}
+ else if(rectificationPoints.length<128){rectificationPoints.push(q);alignmentHover=null;err('')}else err('Достигнут предел: 128 точек. Удалите лишние точки или примените выравнивание.')
+ updateAlignmentUI();paint();return}else if(mode==='region'){
+ if(proposal && q[0]>=proposal.box[0] && q[0]<proposal.box[2] && q[1]>=proposal.box[1] && q[1]<proposal.box[3]){
+   proposal.clicks.splice(proposal.step);proposal.clicks.push(q);goToPinStep(proposal.clicks.length);return
+ }
+ clearRegion();drag={box:[q,q]};paint()
+ }else if(axis){anchor(q);return}else if(!extension?.parts && !$('show').checked)return;else if(activeTool()==='pull'){
+ if(drag || (!extension?.parts && (!visibleOnScan(current()) || $('curveTransparency').valueAsNumber===100)))return;
+ const pull=grabCurve(pointerPoint(e));if(!pull)return;
+ drag={pull,pointer:e.pointerId}
+ }else if(mode==='erase'){beginErase(e);return}else if(mode==='move'){let hit=near(pointerPoint(e));if(!hit)return;rememberEdit();drag={hit}}else{rememberEdit();insertManualPoint(editTarget().parts,extension?.parts?q:inputPoint(q));finishEdit();return}cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag?.memo){if(e.pointerId===drag.pointer){drag.b=xy(e);paint()}return}if(drag?.sweep){addSweep(e);return}if(!s)return;let q=xy(e);cv.classList.toggle('resizeEdge',mode==='fragment' && (drag?.fragment==='resize'||fragmentEdge(q)!==null));cursorScreen=[e.offsetX,e.offsetY];updateCursorReadout();if(mode==='rectify'){alignmentHover=q;if(drag?.alignment!==undefined){rectificationPoints[drag.alignment]=[Math.max(0,Math.min(s.w-1,q[0])),Math.max(0,Math.min(s.h-1,q[1]))];updateAlignmentUI()}paint()}if(!drag||drag.alignment!==undefined)return;if(drag.fragment){if(e.pointerId===drag.pointer){drag.b=q;drag.cursor=[e.offsetX,e.offsetY];paint()}return}if(drag.pull){if(e.pointerId!==drag.pointer)return;drag.preview=pullShape(drag.pull,pointerPoint(e))}else if(drag.erase){if(drag.pointer!==e.pointerId)return;eraseTo(pointerPoint(e))}else if(drag.box){drag.box[1]=q}else if(drag.pan){ox=drag.ox+(drag.x-e.clientX)/z;oy=drag.oy+(drag.y-e.clientY)/zy()}else{drag.hit[0][drag.hit[1]]=[...q,...drag.hit[0][drag.hit[1]].slice(2)]}paint()};
+cv.onpointerleave=()=>{cursorScreen=null;$('cursorX').textContent='';alignmentHover=null;paint()};
+cv.onpointerup=e=>{if(drag?.memo){if(e.pointerId===drag.pointer)finishMemo(e);return}if(drag?.sweep){if(e.pointerId!==drag.pointer)return;addSweep(e);let path=drag.sweep;drag=null;saveNote(path);paint();return}if(drag?.fragment){if(e.pointerId===drag.pointer)finishFragment(xy(e));return}if(drag?.pull){
+   if(e.pointerId!==drag.pointer)return;
+   const {pull}=drag, index=editTarget().parts.indexOf(pull.part), points=pullShape(pull,pointerPoint(e));
+   drag=null;
+   if(points && index>=0){rememberEdit();editTarget().parts[index]=points;finishEdit()}else paint();
+   return
+ }if(drag?.alignment!==undefined){drag=null;updateAlignmentUI();paint();return}if(drag?.erase){if(drag.pointer!==e.pointerId)return;eraseTo(pointerPoint(e));endErase();return}if(drag?.box){const [a]=drag.box,b=xy(e);drag=null;
+ let box=[Math.max(0,Math.min(a[0],b[0])),Math.max(0,Math.min(a[1],b[1])),Math.min(s.w,Math.max(a[0],b[0])+1),Math.min(s.h,Math.max(a[1],b[1])+1)];
+ proposal={box,pins:[],clicks:[],step:0,curve:current(),parts:[]};requestTrace();return}if(drag?.hit)finishEdit();drag=null};
+cv.onpointercancel=e=>{if(drag?.erase){if(drag.pointer===e.pointerId)endErase();return}if(drag?.hit)finishEdit();drag=null;paint()};
+cv.oncontextmenu=e=>{e.preventDefault();if(mode==='rectify'){const cursor=pointerPoint(e),i=rectificationPoints.findIndex(p=>viewDistance(p,cursor)*z<18);if(i>=0){rectificationPoints.splice(i,1);updateAlignmentUI();paint()}return}if(mode!=='move'||(!extension?.parts&&!$('show').checked))return;let hit=near(pointerPoint(e));if(hit){rememberEdit();hit[0].splice(hit[1],1);finishEdit()}};
+onkeydown=e=>{if($('memoDialog').open||$('sheetNotesDialog').open||$('scaleDialog').open)return;
+ if(mode==='extract'&&e.key==='Escape'){clearExtraction();return}
+ if(mode==='memo'&&e.key==='Escape'&&drag?.memo){drag=null;paint();return}
+ setToolModifiers(e.metaKey,e.shiftKey);if(e.target.matches('input,select,textarea'))return;if(e.code==='Space'){space=true;e.preventDefault()}if(mode==='sweep'&&e.key==='Escape'){clearSweep();return}if(e.key==='Escape'){if(mode==='fragment'){fragment=null;drag=null;paint()}else if(drag?.pull){drag=null;paint()}else if(mode==='rectify')selectMode('mark');else{clearRegion();axis=null;msg('')}}if(e.key==='Enter'&&mode==='fragment'){e.preventDefault();approveFragment()}if(e.key==='Enter'&&mode==='rectify'&&!$('applyRectify').disabled){e.preventDefault();rectifyScan()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click()}};
+onkeyup=e=>{setToolModifiers(e.metaKey,e.shiftKey);if(e.code==='Space')space=false};
+onblur=()=>{space=false;setToolModifiers(false,false);if(drag?.pull||drag?.fragment||drag?.memo||drag?.sweep){drag=null;paint()}};
+function val(a,p,log=false){
+ if(!a||a.length<2)return '';
+ const marks=[...a].sort((x,y)=>x[0]-y[0]);
+ let i=1;while(i<marks.length-1&&p>marks[i][0])i++;
+ const [[p0,v0],[p1,v1]]=[marks[i-1],marks[i]],t=(p-p0)/(p1-p0);
+ return log?v0*Math.pow(v1/v0,t):v0+t*(v1-v0)
+}
+function download(ext,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=s.well+' '+s.name+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('backup').onclick=()=>download('json',JSON.stringify({scan:s,drawing:saveVariantLayers(d)},null,2),'application/json');
+let issueReview=null;
+function depthIssues(curve,marks){
+ const issues=[];
+ curve.parts.forEach((part,segment)=>{
+   const depths=part.map(([,y])=>marks?.length>=2?val(marks,y):y);
+   const signs=depths.slice(1).map((v,i)=>Math.sign(v-depths[i]));
+   const vote=signs.reduce((sum,v)=>sum+v,0);
+   const direction=Math.sign(vote)||Math.sign(depths.at(-1)-depths[0])||1;
+   let group=null;
+   signs.forEach((sign,i)=>{
+     if(sign===direction){group=null;return}
+     if(!group || group.equal!==(sign===0)){
+       group={segment,first:i,last:i+1,equal:sign===0};issues.push(group)
+     }else group.last=i+1
+   })
+ });
+ return issues
+}
+function closeIssues(){issueReview=null;$('depthIssues').hidden=true;paint()}
+function refreshIssues(){
+ if(issueReview.curve!==current() || issueReview.sheet!==s){closeIssues();return}
+ issueReview.items=depthIssues(current(),d.y);showIssue(issueReview.index,false)
+}
+function showIssue(index,focus){
+ const review=issueReview,count=review.items.length;
+ review.index=Math.max(0,Math.min(index,count-1));
+ $('prevIssue').disabled=review.index===0;$('nextIssue').disabled=review.index>=count-1;
+ if(!count){$('issueLabel').textContent='Порядок глубин проверен. Нарушений внутри участков нет.';paint();return}
+ const item=review.items[review.index],points=current().parts[item.segment],a=points[item.first],b=points[item.last];
+ const depthText=p=>d.y?.length>=2?Number(val(d.y,p[1]).toFixed(3))+' м':'Y '+Number(p[1].toFixed(2))+' px';
+ $('issueLabel').textContent=(review.index+1)+' из '+count+' · участок '+(item.segment+1)+', точки '+(item.first+1)+'–'+(item.last+1)+' · '+(item.equal?'одинаковая глубина':'обратный ход')+' · '+depthText(a)+' → '+depthText(b);
+ if(focus){
+   const slice=points.slice(item.first,item.last+1);
+   let xmin=a[0],xmax=a[0],ymin=a[1],ymax=a[1];
+   for(const [x,y] of slice){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y)}
+   z=Math.max(.02,Math.min(12,Math.max(2,z),cv.clientWidth/(xmax-xmin+32),cv.clientHeight/stretchY/(ymax-ymin+32)));
+   ox=(xmin+xmax-cv.clientWidth/z)/2;oy=(ymin+ymax-cv.clientHeight/zy())/2
+ }
+ paint()
+}
+function startIssues(){
+ if(!s||!d)return;
+ selectMode('move');issueReview={sheet:s,curve:current(),items:depthIssues(current(),d.y),index:0};
+ $('depthIssues').hidden=false;showIssue(0,true)
+}
+function drawIssue(){
+ const item=issueReview?.items[issueReview.index];if(!item)return;
+ const part=current().parts[item.segment];if(!part || !part[item.last])return;
+ ctx.save();ctx.strokeStyle='#c13700';ctx.lineWidth=3;ctx.beginPath();
+ for(let i=item.first;i<=item.last;i++){const [x,y]=part[i];ctx[i===item.first?'moveTo':'lineTo']((x-ox)*z,(y-oy)*zy())}
+ ctx.stroke();
+ for(const i of [item.first,item.last]){const [x,y]=part[i];ctx.beginPath();ctx.arc((x-ox)*z,(y-oy)*zy(),8,0,2*Math.PI);ctx.stroke()}
+ ctx.restore()
+}
+$('checkDepth').onclick=startIssues;
+$('prevIssue').onclick=()=>showIssue(issueReview.index-1,true);
+$('nextIssue').onclick=()=>showIssue(issueReview.index+1,true);
+$('closeIssues').onclick=closeIssues;
+function interpolationMode(){return $('useInterp').checked?$('interpMethod').value:'none'}
+$('useInterp').onchange=()=>{const off=!$('useInterp').checked;$('interpMethod').disabled=off;$('lasStep').disabled=off};
+async function exportCurve(format){
+ if(!s||!d)return;
+ const exportedCurve=current(),step=($('useInterp').checked?Number($('lasStep').value):0.1);
+ if(!Number.isFinite(step)||step<=0){err('Укажите положительный шаг LAS.');return}
+ try{
+   err('');
+   const response=await fetch('/export/'+s.id,{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({drawing:d,curve_index:d.active,format,step,interpolation:interpolationMode()})});
+   if(!response.ok){const result=await response.json();if(result.detail?.startsWith?.('В участке глубина точек') && current()===exportedCurve){startIssues();return}throw Error(typeof result.detail==='string'?result.detail:'Не удалось экспортировать кривую.')}
+   const blob=await response.blob(),link=document.createElement('a'),url=URL.createObjectURL(blob);
+   link.href=url;link.download=s.well+' '+s.name+' '+current().name+'.'+format;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+ }catch(e){err(e.message)}
+}
+async function exportSheets(button,well){
+ const status=$('batchStatus'),step=($('useInterp').checked?Number($('lasStep').value):0.1);
+ if(!Number.isFinite(step)||step<=0){err('Укажите положительный шаг LAS.');return}
+ button.disabled=true;status.textContent='Собираем архив…';
+ try{
+   await queue;
+   if(failed)throw Error('Не удалось сохранить изменения текущего планшета.');
+   const params=new URLSearchParams({step:String(step),interpolation:interpolationMode()});
+   if(well)params.set('well_name',well);
+   const response=await fetch('/batch-export?'+params,{method:'POST'});
+   if(!response.ok)throw Error('Ошибка пакетной выгрузки ('+response.status+').');
+   const url=URL.createObjectURL(await response.blob()),link=document.createElement('a');
+   link.href=url;link.download=(well||'Скважины')+'.zip';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   status.textContent='Архив готов. Замечания к данным указаны в отчёте внутри архива.';
+ }catch(e){status.textContent=e.message}finally{button.disabled=false}
+}
+$('wellExport').onclick=e=>{if(s)exportSheets(e.currentTarget,s.well)};
+$('batchExport').onclick=e=>exportSheets(e.currentTarget);
+$('exportLAS').onclick=()=>exportCurve('las');
+$('exportXLSX').onclick=()=>exportCurve('xlsx');
+$('csv').onclick=()=>{let rows=[['well','sheet','curve','segment','point','x_px','y_px','depth_m','value','unit']];for(let c of d.curves)if(!c.variantSheet)c.parts.forEach((part,j)=>part.forEach(([x,y,tag],i)=>rows.push([s.well,s.name,c.name,j+1,i+1,x,y,val(d.y,depthRow(c,y)),scaledReading(c,x,y,val,tag),c.unit])));download('csv','\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')};
+
+let proposal=null, traceVersion=0;
+function goToPinStep(step){
+ if(!proposal || step<0 || step>proposal.clicks.length)return;
+ proposal.step=step;
+ let pins=[];
+ for(const q of proposal.clicks.slice(0,step)){
+   pins=pins.filter(p=>Math.abs(p[1]-q[1])>2);
+   pins.push(q)
+ }
+ proposal.pins=pins;requestTrace()
+}
+$('traceModel').onchange=()=>{if(proposal)requestTrace()};
+$('traceColor').onchange=()=>{if(proposal)requestTrace()};
+$('tracing').onchange=()=>{if(proposal)requestTrace()};
+function clearRegion(){
+ traceVersion++;proposal=null;if(drag?.box)drag=null;
+ $('accept').disabled=true;$('discard').disabled=true;$('regionStatus').textContent='';paint()
+}
+async function requestTrace(){
+ const job=++traceVersion, draft=proposal;
+ draft.parts=[];$('accept').disabled=true;$('discard').disabled=false;
+ const model=$('traceModel').value;
+ $('regionStatus').textContent=model==='rogii_ensemble'||model==='rogii_directional_calibrated'
+   ?'Ансамбль ROGII ищет кривую…':'U-Net ищет кривую…';paint();
+ try{
+   const res=await fetch('/trace/'+s.id,{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({box:draft.box,pins:draft.pins,use_color:$('traceColor').checked,model,tracing:$('tracing').value})});
+   if(job!==traceVersion)return;
+   if(!res.ok){const detail=await res.json().catch(()=>({}));throw Error(typeof detail.detail==='string'?detail.detail:'Не удалось построить кривую.')}
+   const data=await res.json();if(job!==traceVersion)return;
+   draft.parts=(data.parts??[data.points]).filter(part=>Array.isArray(part)&&part.length>=2).map(spaceTracePoints);
+   $('accept').disabled=!draft.parts.length;
+   $('regionStatus').textContent=(data.color_used ? 'Учтён цвет штриха. ' : $('traceColor').checked ? (draft.pins.length ? 'Цвет выражен слабо. ' : 'Щёлкните по штриху, чтобы задать цвет. ') : '')+'Проверьте пунктир перед принятием.';
+ }catch(e){if(job===traceVersion)$('regionStatus').textContent=e.message}paint()
+}
+async function rectifyScan(){
+ if(changing||mode!=='rectify'||$('applyRectify').disabled)return;
+ const scan=s.id,points=rectificationPoints.map(q=>q.slice()),direction=$('alignDirection').value;
+ changing=true;document.body.inert=true;msg('Создаётся выровненная копия…');
+ try{
+   await queue;
+   if(failed)throw Error('Сначала необходимо сохранить текущую разметку.');
+   const response=await fetch('/rectify/'+scan,{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({points,direction,revision:rev})});
+   const result=await response.json();
+   if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'Ошибка выравнивания.');
+   addDerivedSheet(result);
+   $('sheet').value=result.id;mode='mark';
+   await load(result.id);
+   msg('Копия создана. Проверьте шкалы по контрольным отметкам.')
+ }catch(e){err(e.message);msg('');updateAlignmentUI();paint()}
+ finally{changing=false;document.body.inert=false}
+}
+let extension=null;
+function editTarget(){return extension?.parts ? extension : current()}
+function rememberEdit(){
+ if(!extension?.parts){snapshot();return}
+ extension.undo.push(structuredClone(extension.parts));
+ if(extension.undo.length>40)extension.undo.shift()
+}
+function finishEdit(){
+ if(!extension?.parts){changed();return}
+ $('extendApply').disabled=!extension.parts.some(p=>p.length>=2);
+ paint()
+}
+function spaceTracePoints(points){
+ if(!points.length)return [];
+ const result=[points[0]];
+ for(let i=1;i<points.length;i++){
+   const [x,y]=points[i-1], [nx,ny]=points[i];
+   const steps=Math.ceil(Math.hypot(nx-x,ny-y)/12);
+   for(let j=1;j<steps;j++)result.push([x+(nx-x)*j/steps,y+(ny-y)*j/steps]);
+   result.push(points[i])
+ }
+ return result
+}
+function resetExtension(){
+ extension=null;$('extendLocate').hidden=true;
+ $('extendRun').disabled=false;$('extendApply').disabled=true;$('extendCancel').disabled=true;
+ $('extendStatus').textContent='';paint()
+}
+$('extendCancel').onclick=resetExtension;
+$('extendLocate').onclick=()=>{
+ const first=extension?.parts?.find(part=>part.length)?.[0];
+ if(!first)return;
+ ox=first[0]-cv.clientWidth/(2*z);oy=first[1]-cv.clientHeight/(5*zy());paint();
+};
+$('extendRun').onclick=async()=>{
+ if(!s||!d)return;
+ const length=$('extendLength').valueAsNumber;
+ if(!Number.isInteger(length)||length<20||length>10000){$('extendStatus').textContent='Введите от 20 до 10 000 пикселей.';return}
+ clearRegion();resetExtension();
+ const job={curve:current(),key:s.id,index:d.active};extension=job;
+ $('extendRun').disabled=true;$('extendCancel').disabled=false;
+ $('extendStatus').textContent='Обучение по разметке и поиск продолжения…';
+ try{
+   await queue;if(extension!==job)return;
+   if(failed)throw Error('Сначала сохраните разметку.');
+   const response=await fetch('/continue-curve/'+job.key,{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({revision:rev,curve_index:job.index,length})});
+   const data=await response.json();
+   if(extension!==job)return;
+   if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Не удалось построить продолжение.');
+   job.parts=[spaceTracePoints(data.points)];job.undo=[];selectMode('move');
+   const y=data.points[0][1];$('extendLocate').hidden=false;
+   $('extendApply').disabled=false;$('extendRun').disabled=false;
+   $('extendStatus').textContent='Предложено '+Math.round(data.points.at(-1)[1]-y)+' px вниз. Перетащите точки прогноза или выберите «Подтянуть».';paint()
+ }catch(error){if(extension===job){resetExtension();$('extendStatus').textContent=error.message}}
+};
+$('extendApply').onclick=()=>{
+ if(!extension?.parts || extension.curve!==current())return;
+ snapshot();current().parts.push(...extension.parts.filter(p=>p.length>=2).map(part=>part.map(inputPoint)));$('show').checked=true;current().hidden=false;if(current().transparency===100)current().transparency=0;changed();$('extendStatus').textContent='Продолжение добавлено. Доступна отмена.'
+};
+function drawExtension(){
+ if(!extension?.parts)return;
+ ctx.save();ctx.strokeStyle=ctx.fillStyle=current().color;ctx.lineWidth=$('lineWidth').valueAsNumber;ctx.setLineDash([6,4]);
+ for(const part of extension.parts){
+   const points=drag?.pull?.part===part && drag.preview ? drag.preview : part;
+   ctx.beginPath();points.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo']((x-ox)*z,(y-oy)*zy()));ctx.stroke();
+   drawTracePoints(points,$('pointDiameter').valueAsNumber/2)
+ }
+ ctx.restore()
+}
+function drawRegion(){
+ let box=proposal?.box;
+ if(drag?.box){const [a,b]=drag.box;box=[...a,...b]}
+ if(!box)return;
+ const px=x=>(x-ox)*z,py=y=>(y-oy)*zy();
+ ctx.save();ctx.strokeStyle='#17716d';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);
+ ctx.strokeRect(px(box[0]),py(box[1]),(box[2]-box[0])*z,(box[3]-box[1])*zy());
+ if(proposal){
+   ctx.beginPath();for(const part of proposal.parts)part.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](px(x),py(y)));
+   ctx.lineWidth=$('lineWidth').valueAsNumber;ctx.strokeStyle=ctx.fillStyle=current().color;ctx.stroke();
+   for(const part of proposal.parts)drawTracePoints(part,$('pointDiameter').valueAsNumber/2);
+   ctx.fillStyle='#ffab00';for(const [x,y] of proposal.pins){ctx.beginPath();ctx.arc(px(x),py(y),4,0,2*Math.PI);ctx.fill()}
+ }ctx.restore()
+}
+$('accept').onclick=()=>{
+ if(proposal?.parts.length && proposal.curve===current()){
+   snapshot();current().parts.push(...proposal.parts.map(part=>part.map(inputPoint)));
+   clearRegion();$('show').checked=true;changed();
+   $('regionStatus').textContent='Участок добавлен. Для перемещения точек включите «Правка».'
+ }
+};
+$('discard').onclick=clearRegion;
+
+onbeforeunload=e=>{if(sheetDraftChanged()||dirty||fragment?.steps.length){e.preventDefault();e.returnValue=''}};new ResizeObserver(paint).observe(cv);
+async function catalogList(url){
+ const response=await fetch(url,{cache:'no-store'});
+ if(!response.ok)throw Error('Не удалось загрузить список планшетов.');
+ return response.json()
+}
+async function reloadCatalog(preferred,well){
+ cat=await catalogList('/catalog');
+ opts($('well'),[...new Set(cat.map(c=>c.well))].map(w=>[w,w]));
+ const next=cat.find(c=>c.id===preferred)||cat.find(c=>c.well===well)||cat[0];
+ document.querySelector('main').style.display=next?'':'none';
+ $('removeSheet').disabled=!next;
+ if(!next){
+   s=d=null;drag=null;history=[];opts($('sheet'),[]);
+   $('catalogStatus').textContent='Планшетов нет. Откройте удалённые для восстановления.';return
+ }
+ $('well').value=next.well;
+ renderSheets(next.well,next.id);
+ $('sheet').value=next.id;
+ await load(next.id)
+}
+async function changeSheet(key,action){
+ if(changing)return;
+ changing=true;document.body.inert=true;
+ try{
+   await queue;if(failed)throw Error('Сохраните резервную копию разметки перед сменой планшета.');
+   const well=s?.well;
+   const response=await fetch('/sheet-state/'+key+'/'+action,{method:'POST'});
+   if(!response.ok)throw Error('Не удалось изменить список планшетов.');
+   if($('trashDialog').open)$('trashDialog').close();
+   $('catalogStatus').textContent=action==='restore'?'Планшет восстановлен.':'Планшет перемещён в удалённые.';
+   await reloadCatalog(action==='restore'?key:null,well)
+ }catch(e){$('catalogStatus').textContent=$('trashStatus').textContent=e.message}
+ finally{changing=false;document.body.inert=false}
+}
+$('removeSheet').onclick=()=>{
+ if(s && confirm('Переместить «'+s.name+'» ('+s.well+') в удалённые планшеты?'))changeSheet(s.id,'remove')
+};
+$('openTrash').onclick=async()=>{
+ try{
+   const removed=await catalogList('/deleted-sheets');
+   opts($('trashSheet'),removed.map(c=>[c.id,c.well+' · '+c.name+' · '+c.id.slice(-6)]));
+   $('restoreSheet').disabled=!removed.length;
+   $('trashStatus').textContent=removed.length?'':'Удалённых планшетов нет.';
+   $('trashDialog').showModal()
+ }catch(e){$('catalogStatus').textContent=e.message}
+};
+$('restoreSheet').onclick=()=>changeSheet($('trashSheet').value,'restore');
+$('closeTrash').onclick=()=>$('trashDialog').close();
+// Sheet notes are independent of curve geometry and tool state.
+const notesDialog=$('sheetNotesDialog'),noteInput=$('sheetNoteText');
+let editingSheetNote=null;
+function sheetNotes(){return d.sheetNotes?.filter(note=>note.sheet===s.id)||[]}
+function updateSheetNoteCount(){
+ $('sheetNotesOpen').disabled=false;
+ $('sheetNotesCount').textContent=sheetNotes().length
+}
+function sheetDraftChanged(){
+ return notesDialog.open && noteInput.value.trim()!==(editingSheetNote?.text||'')
+}
+function allowDraftReset(){
+ return !sheetDraftChanged()||confirm('Закрыть без сохранения текста заметки?')
+}
+function setSheetDraft(note=null){
+ editingSheetNote=note;
+ noteInput.value=note?.text||'';
+ $('sheetNoteSubmit').textContent=note?'Сохранить изменения':'Добавить заметку';
+ $('sheetNoteCancel').hidden=!note;
+ noteInput.oninput()
+}
+noteInput.oninput=()=>{
+ $('sheetNoteSubmit').disabled=failed||!noteInput.value.trim()||!sheetDraftChanged()
+};
+function renderSheetNotes(){
+ const list=$('sheetNoteList');
+ list.replaceChildren();
+ for(const note of sheetNotes()){
+  const item=document.createElement('article'),p=document.createElement('p'),row=document.createElement('div'),date=document.createElement('time');
+  p.textContent=note.text;
+  row.className='row';
+  date.dateTime=note.updated||note.created;
+  date.textContent=(note.updated?'Изменено  ':'')+new Date(date.dateTime).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+  row.append(date);
+  for(const label of ['Изменить','Удалить']){
+   const button=document.createElement('button');
+   button.textContent=label;
+   button.disabled=failed;
+   button.onclick=()=>{
+    if(label==='Изменить'){
+     if(!allowDraftReset())return;
+     setSheetDraft(note);noteInput.focus()
+    }else if(confirm('Удалить эту заметку с планшета?')){
+     snapshot();
+     d.sheetNotes=d.sheetNotes.filter(n=>n.id!==note.id);
+     if(!d.sheetNotes.length)delete d.sheetNotes;
+     if(editingSheetNote===note)setSheetDraft();
+     saveSheetNotes()
+    }
+   };
+   row.append(button)
+  }
+  item.append(p,row);list.append(item)
+ }
+}
+async function saveSheetNotes(){
+ updateSheetNoteCount();renderSheetNotes();
+ $('sheetNotesStatus').textContent='Сохранение…';
+ queueProjectSave();
+ const pending=queue;
+ await pending;
+ if(pending!==queue)return;
+ $('sheetNotesStatus').textContent=failed?'Не сохранено. Скачайте проект JSON перед закрытием.':'Сохранено на диске';
+ if(failed){noteInput.oninput();renderSheetNotes()}
+}
+$('sheetNoteForm').onsubmit=e=>{
+ e.preventDefault();
+ const text=noteInput.value.trim();
+ if(!text||failed||changing||!sheetDraftChanged())return;
+ snapshot();
+ const now=new Date().toISOString();
+ if(editingSheetNote)Object.assign(editingSheetNote,{text,updated:now});
+ else (d.sheetNotes??=[]).unshift({id:crypto.randomUUID(),sheet:s.id,text,created:now});
+ setSheetDraft();saveSheetNotes();noteInput.focus()
+};
+$('sheetNotesOpen').onclick=()=>{
+ if(!s||changing||drag)return;
+ $('sheetNotesName').textContent=s.well+' · '+s.name;
+ $('sheetNotesStatus').textContent=failed?'Ошибка записи проекта.':dirty?'Сохранение…':'';
+ notesDialog.showModal();setSheetDraft();renderSheetNotes();notesDialog.scrollTop=0;noteInput.focus()
+};
+$('sheetNotesClose').onclick=()=>{if(allowDraftReset())notesDialog.close()};
+notesDialog.oncancel=e=>{if(!allowDraftReset())e.preventDefault()};
+$('sheetNoteCancel').onclick=()=>{setSheetDraft();noteInput.focus()};
+
+const entry=new URLSearchParams(location.search);
+if([...stretchControl.options].some(o=>o.value===entry.get('stretch'))){
+ stretchControl.value=entry.get('stretch');
+ stretchY=Number(stretchControl.value)
+}
+setComparison(entry.get('compare')!=='0');
+reloadCatalog(entry.get('sheet')||lastSheet()).then(()=>{
+ if(!d || s.id!==entry.get('sheet'))return;
+ const i=Number(entry.get('curve'));
+ if(entry.has('curve') && Number.isInteger(i) && d.curves[i]){d.active=i;refresh()}
+ if(current().variantSheet && entry.has('variantPart')){
+  $('variantPart').value=entry.get('variantPart');
+  if($('variantPart').selectedIndex>=0)locateVariantPart()
+ }
+ if(entry.get('notes')==='1')$('sheetNotesOpen').click();
+ if(entry.get('memo')==='1')selectMode('memo');
+ if(entry.get('direction')==='1')selectMode('sweep');
+ if(entry.get('scales')==='1')$('scales').open=true;
+ if(entry.has('review')&&entry.get('reviewWell')===s.well){
+  const sheet=s.id,curve=current(),uid=entry.get('review');
+  $('wellReview').href='/well-review?'+new URLSearchParams({well:s.well,id:uid});
+  fetch('/well-review/queue?'+new URLSearchParams({well:s.well}),{cache:'no-store'}).then(r=>r.json()).then(q=>{
+   if(s.id!==sheet||curve!==current())return;
+   const it=q.items?.find(v=>v.id===uid&&v.sheet===sheet&&v.curve===i);
+   if(!it)return;
+   reviewOverlay={sheet,curve,paths:it.strokes||[]};
+   if(reviewOverlay.paths.length||it.note)msg('Проверка скважины · '+(it.note||'Направление из очереди проверки'));
+   paint()
+  }).catch(()=>msg('Очередь проверки сейчас недоступна.'))
+ }
+ if(entry.get('projectScales')==='0')$('projectScales').checked=false;
+ if(entry.has('y') && Number.isFinite(Number(entry.get('y')))){
+  oy=Math.max(0,Math.min(s.h-1,Number(entry.get('y'))));
+  // An interval link may include a peak that extends beyond the paper edge.
+  const end=Number(entry.get('yEnd'));
+  if(end>oy && end<=s.h){
+   let left=0,right=s.w;
+   for(const c of d.curves.filter(inActiveCurve))for(const part of c.parts)for(const [x,y] of part){
+    if(y>=oy && y<=end){left=Math.min(left,x);right=Math.max(right,x)}
+   }
+   z=Math.min(cv.clientWidth/(right-left+80),cv.clientHeight/((end-oy)*stretchY+32));
+   ox=(left+right-cv.clientWidth/z)/2;
+   oy=(oy+end-cv.clientHeight/zy())/2;
+  }
+  paint()
+ }else if(entry.get('projectScales')==='0')paint();
+}).catch(e=>{$('catalogStatus').textContent=e.message});
+</script></html>

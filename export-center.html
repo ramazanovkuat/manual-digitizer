@@ -1,0 +1,176 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Экспорт скважин · ГИС</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:#183c34;font:15px system-ui}header{background:#153c35;color:white;padding:16px max(5vw,18px);display:flex;align-items:center;justify-content:space-between}header a{color:white}main{max-width:1160px;margin:30px auto;padding:0 18px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 14px}.layout{display:grid;grid-template-columns:minmax(250px,1fr) 2fr;gap:18px}section{background:white;padding:20px;border:1px solid #cfddd6;border-radius:10px;align-self:start}.well{display:flex;align-items:center;gap:8px;padding:7px 0}.well small{margin-left:auto}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}button,input,select{font:inherit}button,select,input[type=number]{border:1px solid #a9bdb4;border-radius:6px;padding:7px;background:white;color:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}button.primary{color:white;background:#166451}input[type=checkbox]{accent-color:#166451}input[type=number]{width:85px}small,#status{color:#456257}details{border-top:1px solid #dce6e0;padding:10px 0}summary{cursor:pointer;font-weight:600}.sheet{padding:9px 0}.sheet a{color:#145f52}ul{margin:4px 0;padding-left:22px;color:#714618}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #197959}@media(max-width:700px){.layout{grid-template-columns:1fr}main{margin-top:16px}}
+.scan-view{height:min(65vh,660px);position:relative;overflow:auto;background:#e3e9e5;border:1px solid #b7cabe;border-radius:6px;overscroll-behavior:contain}.scan-strip{position:relative;width:100%}.scan-page{position:relative;background:#fafaf5;outline:1px solid #739184}.scan-page img{position:absolute;display:block}.scan-page span{position:absolute;top:0;left:0;background:#143b32ed;color:white;padding:3px 7px;font-size:12px;pointer-events:none}.scan-panel select{max-width:100%}.layout>section{min-width:0}
+</style><header><h1>Экспорт скважин</h1><a href="/">Разметчик</a></header><main class="layout"><section><h2>Скважины</h2><div class="actions"><button id="all">Выбрать все</button><button id="clear">Снять выбор</button></div><div id="wells"></div></section><section><h2>Проверка и выгрузка</h2><label>Выгрузка <select id="layout"><option value="separate">По отдельным планшетам</option><option value="stitched">Собрать планшеты по порядку</option></select></label><div id="sequences"></div><p id="count"></p><div class="actions"><button id="check" disabled>Проверить разметку</button></div><div id="report"></div><div class="actions"><label>Интерполяция <select id="method"><option value="linear">Линейная</option><option value="pchip">PCHIP</option><option value="none">Без интерполяции</option></select></label><label>Шаг, м <input id="step" type="number" min="0.000001" step="any" value="0.1"></label></div><div id="previewBox" hidden><label>Стык планшетов <select id="pair"></select></label> <button id="preview" type="button">Предпросмотр сборки</button><p id="previewStatus" role="status"></p><div id="chartBox" hidden><label>Кривая <select id="channel"></select></label><p id="interval"></p><canvas id="chart" style="display:block;width:100%;height:300px" aria-label="Значения двух планшетов и сборки по глубине"></canvas><small id="legend"></small><p id="reading"></p><label>Отсчёт <input type="range" id="sample" min="0" value="0" style="width:70%"></label></div></div><button id="zip" class="primary" disabled>Скачать LAS и XLSX · ZIP</button><p id="status" role="status">Загрузка списка…</p></section></main>
+<script>
+const el=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
+let busy=false,catalog=[];
+const orders=new Map();
+function stitch(){return el('layout').value==='stitched'}
+function scanStack(panel,sheets){
+ if(!sheets.length)return;
+ const section=node('div',''),bar=node('div',''),jump=node('select',''),zoom=node('select','');
+ section.className='scan-panel';bar.className='actions';
+ section.append(node('h3','Планшеты один за другим'));
+ const view=node('div',''),strip=node('div','');
+ view.className='scan-view';view.tabIndex=0;view.setAttribute('aria-label','Сканы в порядке сборки');
+ strip.className='scan-strip';view.append(strip);
+ jump.setAttribute('aria-label','Перейти к стыку');jump.append(new Option('Начало первого планшета','0'));
+ for(let i=1;i<sheets.length;i++)jump.append(new Option('Стык '+i+' → '+(i+1),String(i)));
+ zoom.setAttribute('aria-label','Масштаб сканов');
+ for(const [value,label] of [[1,'По ширине'],[1.5,'150%'],[2,'200%'],[3,'300%']])zoom.append(new Option(label,value));
+ bar.append(jump,zoom);section.append(bar,view);panel.append(section);
+ function draw(){
+  const width=Math.max(1,view.clientWidth)*Number(zoom.value);
+  strip.style.width=width+'px';strip.replaceChildren();
+  sheets.forEach((s,i)=>{
+   const page=node('div','');page.className='scan-page';page.dataset.id=s.id;
+   page.style.aspectRatio=s.w+'/'+s.h;strip.append(page);
+   const level=Math.min(8,Math.max(0,Math.floor(Math.log2(s.w/(width*(devicePixelRatio||1))))));
+   const side=512*(2**level);
+   for(let y=0;y<s.h;y+=side)for(let x=0;x<s.w;x+=side){
+    const im=new Image();im.loading='lazy';im.decoding='async';im.alt='';
+    im.style.left=100*x/s.w+'%';im.style.top=100*y/s.h+'%';
+    im.style.width=100*Math.min(side,s.w-x)/s.w+'%';im.style.height=100*Math.min(side,s.h-y)/s.h+'%';
+    im.src='/tile/'+s.id+'/'+level+'/'+x/side+'/'+y/side;page.append(im);
+   }
+   page.append(node('span',(i+1)+' · '+s.name));
+  });
+ }
+ draw();
+ jump.onchange=()=>{const page=strip.children[Number(jump.value)];view.scrollTop=Math.max(0,page.offsetTop-view.clientHeight/2)};
+ zoom.onchange=()=>{const at=(view.scrollTop+view.clientHeight/2)/strip.offsetHeight;draw();view.scrollTop=at*strip.offsetHeight-view.clientHeight/2};
+}
+function sequenceUI(){
+ const panel=el('sequences');panel.replaceChildren();if(!stitch())return;
+ panel.append(node('p','Добавьте планшеты в нужном порядке. На общей глубине для одноимённых кривых с одинаковой единицей приоритет у последнего планшета с данными.'));
+ for(const box of selected()){
+  const well=box.value,sheets=catalog.filter(s=>s.well===well);
+  if(!orders.has(well))orders.set(well,[]);
+  const order=orders.get(well),list=node('ol',''),pick=node('select','');
+  const title=s=>s.name+' · кривых: '+s.marked_curves+' · '+s.id.slice(-6);
+  panel.append(node('h3',well),list);
+  for(const [i,id] of order.entries()){
+   const row=node('li',title(sheets.find(s=>s.id===id))+' ');
+   for(const [text,offset] of [['↑',-1],['↓',1],['Убрать',0]]){
+    const btn=node('button',text);btn.disabled=offset!==0&&(i+offset<0||i+offset>=order.length);
+    btn.onclick=()=>{order.splice(i,1);if(offset)order.splice(i+offset,0,id);reset()};row.append(btn);
+   }list.append(row);
+  }
+  for(const s of sheets.filter(s=>!order.includes(s.id)))pick.append(new Option(title(s),s.id));
+  pick.setAttribute('aria-label','Планшет для '+well);
+  const add=node('button','Добавить следующим');add.disabled=!pick.options.length;
+  add.onclick=()=>{order.push(pick.value);reset()};panel.append(pick,add);scanStack(panel,order.map(id=>sheets.find(s=>s.id===id)));
+ }
+}
+el('layout').onchange=reset;
+function boxes(){return [...el('wells').querySelectorAll('input')]}
+function selected(){return boxes().filter(b=>b.checked)}
+function update(){
+ const chosen=selected();el('count').textContent='Выбрано скважин: '+chosen.length+' · планшетов: '+chosen.reduce((s,b)=>s+(stitch()?(orders.get(b.value)||[]).length:Number(b.dataset.count)),0);
+ for(const id of ['check','zip'])el(id).disabled=busy||!chosen.length||(stitch()&&chosen.some(b=>!orders.get(b.value)?.length));
+ for(const b of [...boxes(),el('all'),el('clear'),el('method'),el('layout')])b.disabled=busy;
+ el('sequences').inert=busy;
+ el('step').disabled=busy||el('method').value==='none';
+}
+function reset(){sequenceUI();resetPreview();el('report').replaceChildren();el('status').textContent='';update()}
+for(const [id,on] of [['all',true],['clear',false]])el(id).onclick=()=>{for(const b of boxes())b.checked=on;reset()};
+el('method').onchange=()=>{invalidatePreview();update()};el('step').oninput=invalidatePreview;
+let version=0,plots=[],names=[];
+function invalidatePreview(){version++;plots=[];el('chartBox').hidden=true;el('previewStatus').textContent='';el('preview').disabled=false}
+function resetPreview(){
+ invalidatePreview();const pick=el('pair');pick.replaceChildren();
+ if(stitch())for(const b of selected()){
+  const order=orders.get(b.value)||[];
+  for(let j=1;j<order.length;j++)for(let i=j-1;i>=0;i--){
+   const text=[order[i],order[j]].map(k=>catalog.find(s=>s.id===k).name).join(' → ');
+   pick.append(new Option(b.value+' · '+text,JSON.stringify([b.value,order[i],order[j]])));
+  }
+ }
+ el('previewBox').hidden=!pick.options.length;
+}
+el('pair').onchange=invalidatePreview;
+el('preview').onclick=async()=>{
+ invalidatePreview();const token=version,[well,left,right]=JSON.parse(el('pair').value);
+ if(!el('step').disabled&&!el('step').reportValidity())return;
+ const params=new URLSearchParams({left,right,step:el('method').value==='none'?'1':el('step').value||'0.1',interpolation:el('method').value});
+ for(const k of orders.get(well))params.append('sheet',k);
+ names=[left,right].map(k=>catalog.find(s=>s.id===k).name);
+ el('preview').disabled=true;el('previewStatus').textContent='Расчёт перекрытия…';
+ try{
+  const r=await fetch('/stitch-preview?'+params);const data=await r.json();if(token!==version)return;
+  if(!r.ok)throw Error(data.detail||'Ошибка предпросмотра');
+  plots=data.channels;el('previewStatus').textContent=(plots.length?'':'Нет общих кривых с перекрытием по глубине. ')+data.issues.join(' · ');
+  if(plots.length){
+   el('channel').replaceChildren(...plots.map((c,i)=>new Option(c.name+(c.unit?' · '+c.unit:''),i)));
+   el('chartBox').hidden=false;openChart();
+  }
+ }catch(e){if(token===version)el('previewStatus').textContent=e.message}finally{if(token===version)el('preview').disabled=false}
+};
+const fmt=v=>v==null?'—':Number(v.toPrecision(7)).toString();
+function openChart(){
+ const c=plots[+el('channel').value];el('sample').max=c.rows.length-1;
+ const i=c.rows.findIndex(r=>r[0]>=c.interval[0]);el('sample').value=Math.max(0,i);
+ el('interval').textContent='Перекрытие '+c.interval.map(fmt).join('–')+' м · совместных отсчётов: '+c.common+(c.total>c.rows.length?' · график прорежен':'');
+ el('legend').textContent='Синий — '+names[0]+' · оранжевый — '+names[1]+' · зелёный пунктир — сборка';drawPlot();
+}
+function drawPlot(){
+ if(!plots.length||el('chartBox').hidden)return;
+ const c=plots[+el('channel').value],rows=c.rows,canvas=el('chart'),w=canvas.clientWidth,h=300,dpr=devicePixelRatio||1;
+ canvas.width=w*dpr;canvas.height=h*dpr;const g=canvas.getContext('2d');g.scale(dpr,dpr);
+ const vals=rows.flatMap(r=>r.slice(1)).filter(Number.isFinite);if(!vals.length)return;
+ const low=Math.min(...vals),high=Math.max(...vals),x0=rows[0][0],x1=rows.at(-1)[0],left=64,right=w-36;
+ const x=z=>left+(x1===x0?.5:(z-x0)/(x1-x0))*(right-left);
+ const y=v=>245-(high===low?.5:(v-low)/(high-low))*215;
+ g.font='12px system-ui';g.fillStyle='#eaf5ec';g.fillRect(x(c.interval[0]),22,Math.max(1,x(c.interval[1])-x(c.interval[0])),230);
+ g.fillStyle='#375449';g.fillText(c.unit||'Значение',5,14);
+ for(let i=0;i<=4;i++){const v=low+(high-low)*i/4;g.fillStyle='#375449';g.fillText(fmt(v),2,y(v));g.strokeStyle='#dce5df';g.beginPath();g.moveTo(left,y(v));g.lineTo(right,y(v));g.stroke();if(low===high)break}
+ g.fillText(fmt(x0),left-10,268);if(x1!==x0)g.fillText(fmt(x1),right-15,268);g.fillText('Глубина, м',left,290);
+ const colors=['#2359a0','#bb571c','#13735a'];
+ colors.forEach((col,k)=>{g.strokeStyle=g.fillStyle=col;g.lineWidth=k===0?3:1.8;g.setLineDash(k===2?[5,4]:[]);g.beginPath();let prev=false;
+  for(const r of rows){const v=r[k+1];if(v==null){prev=false;continue}
+   const px=x(r[0]),py=y(v);if(el('method').value==='none'||!prev)g.fillRect(px-1,py-1,2,2);
+   if(!prev||el('method').value==='none')g.moveTo(px,py);else g.lineTo(px,py);prev=true;
+  }g.stroke();
+ });
+ const r=rows[+el('sample').value];g.setLineDash([2,3]);g.strokeStyle='#444';g.beginPath();g.moveTo(x(r[0]),22);g.lineTo(x(r[0]),251);g.stroke();
+ el('reading').textContent=fmt(r[0])+' м · первый: '+fmt(r[1])+' · второй: '+fmt(r[2])+' · сборка: '+fmt(r[3]);
+}
+el('channel').onchange=openChart;el('sample').oninput=drawPlot;window.addEventListener('resize',drawPlot);
+el('chart').onpointermove=e=>{if(!plots.length)return;const rows=plots[+el('channel').value].rows;
+ const depth=rows[0][0]+(e.offsetX-64)/Math.max(1,el('chart').clientWidth-100)*(rows.at(-1)[0]-rows[0][0]);
+ let i=0;while(i+1<rows.length&&Math.abs(rows[i+1][0]-depth)<Math.abs(rows[i][0]-depth))i++;el('sample').value=i;drawPlot()};
+function renderReport(rows){
+ const panel=el('report');panel.replaceChildren();
+ const groups=new Map();for(const row of rows){if(!groups.has(row.well))groups.set(row.well,[]);groups.get(row.well).push(row)}
+ for(const [well,sheets] of groups){
+  const d=node('details',''),n=sheets.filter(s=>s.issues.length).length;
+  d.append(node('summary',well+' · с замечаниями '+n+' из '+sheets.length));d.open=groups.size===1;
+  for(const sheet of sheets){
+   const row=node('div',''),a=node('a',sheet.name+' ↗');row.className='sheet';a.href='/review?sheet='+encodeURIComponent(sheet.id);a.target='_blank';a.rel='noopener';row.append(a);
+   if(sheet.issues.length){const list=node('ul','');for(const issue of sheet.issues)list.append(node('li',issue));row.append(list)}
+   else row.append(node('small',' · замечаний нет'));
+   d.append(row);
+  }panel.append(d);
+ }
+}
+async function run(download){
+ if(!selected().length||busy)return;
+ const params=new URLSearchParams();for(const b of selected())params.append('well',b.value);
+ if(stitch()){
+  params.set('layout','stitched');for(const b of selected())for(const id of orders.get(b.value)||[])params.append('sheet',id);
+ }
+ if(download){if(!el('step').disabled&&!el('step').reportValidity())return;params.set('step',el('method').value==='none'?'1':el('step').value||'0.1');params.set('interpolation',el('method').value)}
+ busy=true;update();el('status').textContent=download?'Подготовка архива…':'Проверка шкал, единиц и порядка глубин…';
+ try{
+  const res=await fetch((download?'/batch-export?':'/export-check?')+params,{method:download?'POST':'GET'});
+  if(!res.ok)throw Error((await res.json()).detail||'Ошибка сервера');
+  if(download){const url=URL.createObjectURL(await res.blob()),a=node('a','');a.href=url;a.download='Выбранные скважины.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);el('status').textContent='Архив передан на скачивание.'}
+  else{renderReport(await res.json());el('status').textContent='Проверка завершена. Откройте планшет для сверки линий со сканом.'}
+ }catch(e){el('status').textContent=e.message}finally{busy=false;update()}
+}
+el('check').onclick=()=>run(false);el('zip').onclick=()=>run(true);
+(async()=>{const r=await fetch('/catalog');if(!r.ok)throw Error('Не удалось загрузить каталог');const counts=new Map();catalog=await r.json();for(const s of catalog)counts.set(s.well,(counts.get(s.well)||0)+1);
+ for(const [well,n] of counts){const label=node('label',''),b=document.createElement('input');label.className='well';b.type='checkbox';b.value=well;b.dataset.count=n;b.onchange=reset;label.append(b,node('span',well),node('small','Планшетов: '+n));el('wells').append(label)}reset()})().catch(e=>{el('status').textContent=e.message});
+</script></html>
